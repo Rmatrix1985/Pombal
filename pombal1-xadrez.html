@@ -117,9 +117,9 @@
 
 <section class="ligacao" id="ligacao" hidden>
   <h2>Ligar o painel à folha</h2>
-  <p>O painel lê o movimento da folha «Pombal - Xadrez», que o script Google cria sozinho quando chega o primeiro registo. Para o painel a poder ler, a folha tem de estar publicada em CSV:</p>
+  <p>O painel lê o movimento da folha «<span data-texto="folha">Pombal - Xadrez</span>», que o script Google cria sozinho quando chega o primeiro registo. Para o painel a poder ler, a folha tem de estar publicada em CSV:</p>
   <ol>
-    <li>Abre a folha «Pombal - Xadrez» no computador e vai a Ficheiro → Partilhar → Publicar na Web.</li>
+    <li>Abre a folha «<span data-texto="folha">Pombal - Xadrez</span>» no computador e vai a Ficheiro → Partilhar → Publicar na Web.</li>
     <li>Escolhe a primeira folha e Valores separados por vírgulas (.csv).</li>
     <li>Carrega em Publicar e cola aqui o link que aparece.</li>
   </ol>
@@ -133,8 +133,8 @@
 <main id="painel" hidden>
   <header class="cabecalho">
     <div>
-      <div class="identidade"><span>POMBAL 1</span><span class="barra">/</span><span>ZONA DO XADREZ</span></div>
-      <h1>MOVIMENTO NO XADREZ</h1>
+      <div class="identidade"><span data-texto="pombal">POMBAL 1</span><span class="barra">/</span><span data-texto="zona">ZONA DO XADREZ</span></div>
+      <h1 data-texto="titulo">MOVIMENTO NO XADREZ</h1>
       <p class="subtitulo" id="subtitulo">A carregar registos…</p>
     </div>
     <div class="controlos">
@@ -176,7 +176,7 @@
           <button type="button" id="modo-noite" aria-pressed="false">Última noite</button>
         </div>
       </div>
-      <canvas id="mapa" role="img" aria-label="Mapa de calor do movimento dos pombos no xadrez"></canvas>
+      <canvas id="mapa" role="img" aria-label="Mapa de calor do movimento dos pombos"></canvas>
       <div class="escala" aria-hidden="true"><span>Pouco movimento</span><span class="gradiente"></span><span>Muito movimento</span></div>
       <p class="descricao-mapa" id="descricao-mapa"></p>
     </article>
@@ -189,7 +189,7 @@
   </section>
 
   <footer class="rodape">
-    <span class="fonte">CÂMARA DO XADREZ • Movimento medido pelo telemóvel do pombal.</span>
+    <span class="fonte"><span data-texto="camara">CÂMARA DO XADREZ</span> • Movimento medido pelo telemóvel do pombal.</span>
     <span id="estado-atualizacao"></span>
   </footer>
 </main>
@@ -198,7 +198,36 @@
 'use strict';
 
 // ── Configuração ─────────────────────────────────────────────
-const CHAVE_URL_FOLHA = 'pombal1-xadrez-url-csv';
+// Uma página para todas as câmaras: pombal1-xadrez.html?zona=meio mostra o pombal do meio.
+const ZONAS = {
+  xadrez: {
+    chaveUrl: 'pombal1-xadrez-url-csv',
+    textos: { folha: 'Pombal - Xadrez', pombal: 'POMBAL 1', zona: 'ZONA DO XADREZ',
+      titulo: 'MOVIMENTO NO XADREZ', camara: 'CÂMARA DO XADREZ', separador: 'Pombal 1 · Movimento no xadrez' }
+  },
+  meio: {
+    chaveUrl: 'pombal2-meio-url-csv',
+    textos: { folha: 'Pombal - Meio', pombal: 'POMBAL 2', zona: 'POMBAL DO MEIO',
+      titulo: 'MOVIMENTO NO POMBAL DO MEIO', camara: 'CÂMARA DO POMBAL DO MEIO', separador: 'Pombal 2 · Movimento no pombal do meio' }
+  }
+};
+const ZONA_PREDEFINIDA = 'xadrez';
+
+function zonaDaPagina() {
+  const nome = new URLSearchParams(location.search).get('zona');
+  return ZONAS[nome] || ZONAS[ZONA_PREDEFINIDA];
+}
+
+const ZONA = zonaDaPagina();
+const CHAVE_URL_FOLHA = ZONA.chaveUrl;
+
+function aplicarTextosDaZona() {
+  document.title = ZONA.textos.separador;
+  document.querySelectorAll('[data-texto]').forEach(elemento => {
+    const texto = ZONA.textos[elemento.dataset.texto];
+    if (texto) elemento.textContent = texto;
+  });
+}
 const PREFIXO_URL_VALIDO = 'https://docs.google.com/spreadsheets/';
 const INTERVALO_ATUALIZACAO_MS = 5 * 60 * 1000;
 const COLUNA = { DIA: 0, HORA: 1, ATIVIDADE: 2, IMAGENS: 3, COLUNAS: 4, LINHAS: 5, GRELHA: 6, FUNDO: 7 };
@@ -668,6 +697,7 @@ function ligarFolha(evento) {
 }
 
 function iniciar() {
+  aplicarTextosDaZona();
   estado.dia = diaLocal(new Date());
   document.getElementById('formulario-ligacao').addEventListener('submit', ligarFolha);
   document.getElementById('botao-fonte').addEventListener('click', mostrarLigacao);
