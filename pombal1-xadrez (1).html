@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pombal 1 · Movimento no xadrez</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕊️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --fundo: #0A1428;
+    --cartao: #11203C;
+    --cartao-realce: #152849;
+    --contorno: #1F3459;
+    --texto: #F2F6FC;
+    --texto-suave: #8FB0D9;
+    --azul: #3D8BFF;
+    --azul-claro: #A9CBFF;
+    --aviso: #FFC861;
+    --calmo: #2BB673;
+    --agitado: #E5484D;
+    --raio-grande: 18px;
+    --raio-pequeno: 10px;
+    --letra-titulos: 'Rajdhani', 'Arial Narrow', 'Segoe UI', sans-serif;
+    --letra-texto: 'IBM Plex Sans', 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--fundo); color: var(--texto); font-family: var(--letra-texto); }
+  body { padding: 20px 16px 32px; }
+  #painel { max-width: 1240px; margin: 0 auto; padding: 8px 4px 4px; }
+
+  .cabecalho { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; justify-content: space-between;
+    padding-bottom: 18px; border-bottom: 1px solid var(--contorno); margin-bottom: 22px; }
+  .identidade { display: flex; align-items: center; gap: 10px; color: var(--texto-suave);
+    font-family: var(--letra-titulos); font-weight: 600; font-size: 15px; letter-spacing: .12em; }
+  .identidade .barra { color: var(--contorno); }
+  h1 { font-family: var(--letra-titulos); font-weight: 700; font-size: clamp(26px, 4.2vw, 40px);
+    letter-spacing: .04em; margin: 10px 0 4px; line-height: 1.05; }
+  .subtitulo { color: var(--texto-suave); margin: 0; font-size: 15px; }
+
+  .controlos { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .controlos label { font-size: 13px; color: var(--texto-suave); }
+  select, input[type="url"], button {
+    font: 500 14px var(--letra-texto); color: var(--texto); background: var(--cartao);
+    border: 1px solid var(--contorno); border-radius: var(--raio-pequeno); padding: 10px 12px; }
+  button { cursor: pointer; }
+  button.principal { background: var(--azul); border-color: var(--azul); color: #fff; }
+  button[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: #fff; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--azul-claro); outline-offset: 2px; }
+
+  .indicadores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
+  .indicador { background: var(--cartao); border: 1px solid var(--contorno); border-radius: var(--raio-grande); padding: 18px 20px 16px; }
+  .indicador h2 { font-family: var(--letra-titulos); font-weight: 600; font-size: 15px; letter-spacing: .1em;
+    color: var(--texto-suave); margin: 0 0 8px; }
+  .indicador .valor { font-family: var(--letra-titulos); font-weight: 700; font-size: clamp(30px, 4vw, 44px);
+    line-height: 1; font-variant-numeric: tabular-nums; }
+  .indicador .detalhe { color: var(--texto-suave); font-size: 13px; margin-top: 8px; min-height: 1.3em; }
+  .indicador.destaque { background: var(--cartao-realce); border-color: #2A4A7E; }
+  .valor.calmos { color: var(--calmo); }
+  .valor.agitados { color: var(--agitado); }
+  .valor.normal { color: var(--aviso); }
+
+  .graficos { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; }
+  .grafico { background: var(--cartao); border: 1px solid var(--contorno); border-radius: var(--raio-grande); padding: 18px 20px; min-width: 0; }
+  .grafico h2 { font-family: var(--letra-titulos); font-weight: 600; font-size: 16px; letter-spacing: .1em; margin: 0 0 12px; }
+  .cabecalho-mapa { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cabecalho-mapa h2 { margin: 0; }
+  .modos { display: flex; gap: 6px; }
+  .modos button { padding: 7px 12px; font-size: 13px; }
+
+  #mapa { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--raio-pequeno); background: #050B17; }
+  .escala { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12.5px; color: var(--texto-suave); }
+  .escala .gradiente { flex: 1; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #2BB673, #FFC861, #E5484D); }
+  .descricao-mapa { color: var(--texto-suave); font-size: 14px; margin: 12px 0 0; line-height: 1.5; }
+
+  .barras { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; align-items: end; height: 220px; }
+  .barra-hora { appearance: none; border: 0; padding: 0; border-radius: 4px 4px 2px 2px; min-height: 4px; cursor: pointer;
+    background: var(--contorno); }
+  .barra-hora.sem-dados { background: transparent; border: 1px dashed var(--contorno); cursor: default; }
+  .barra-hora[aria-pressed="true"] { outline: 2px solid var(--texto); outline-offset: 2px; }
+  .rotulos-horas { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; margin-top: 8px;
+    font-size: 11px; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
+  .rotulos-horas span { text-align: center; }
+  .nota-barras { color: var(--texto-suave); font-size: 13px; margin: 12px 0 0; line-height: 1.5; }
+
+  .vazio { color: var(--texto-suave); text-align: center; padding: 40px 10px; font-size: 14px; }
+
+  .rodape { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between; margin-top: 18px;
+    padding-top: 14px; border-top: 1px solid var(--contorno); font-size: 12.5px; color: var(--texto-suave); }
+  .rodape .fonte { font-family: var(--letra-titulos); font-weight: 600; letter-spacing: .08em; font-size: 14px; }
+  .aviso { color: var(--aviso); }
+
+  .ligacao { max-width: 640px; margin: 40px auto; background: var(--cartao); border: 1px solid var(--contorno);
+    border-radius: var(--raio-grande); padding: 24px; }
+  .ligacao h2 { font-family: var(--letra-titulos); font-size: 22px; margin: 0 0 8px; }
+  .ligacao p, .ligacao ol { color: var(--texto-suave); line-height: 1.55; font-size: 14.5px; }
+  .ligacao form { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .ligacao input { flex: 1 1 260px; }
+  .erro-ligacao { color: var(--aviso); font-size: 14px; min-height: 1.4em; margin: 10px 0 0; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 900px) {
+    .indicadores { grid-template-columns: repeat(2, 1fr); }
+    .graficos { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 420px) {
+    body { padding: 14px 10px 24px; }
+    .indicador { padding: 14px; }
+    .barras { height: 170px; gap: 2px; }
+    .rotulos-horas { gap: 2px; }
+  }
+</style>
+</head>
+<body>
+
+<section class="ligacao" id="ligacao" hidden>
+  <h2>Ligar o painel à folha</h2>
+  <p>O painel lê o movimento da folha «Pombal - Xadrez», que o script Google cria sozinho quando chega o primeiro registo. Para o painel a poder ler, a folha tem de estar publicada em CSV:</p>
+  <ol>
+    <li>Abre a folha «Pombal - Xadrez» no computador e vai a Ficheiro → Partilhar → Publicar na Web.</li>
+    <li>Escolhe a primeira folha e Valores separados por vírgulas (.csv).</li>
+    <li>Carrega em Publicar e cola aqui o link que aparece.</li>
+  </ol>
+  <form id="formulario-ligacao">
+    <input type="url" id="campo-url" placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?output=csv" required>
+    <button type="submit" class="principal">Ligar à folha</button>
+  </form>
+  <p class="erro-ligacao" id="erro-ligacao" role="alert"></p>
+</section>
+
+<main id="painel" hidden>
+  <header class="cabecalho">
+    <div>
+      <div class="identidade"><span>POMBAL 1</span><span class="barra">/</span><span>ZONA DO XADREZ</span></div>
+      <h1>MOVIMENTO NO XADREZ</h1>
+      <p class="subtitulo" id="subtitulo">A carregar registos…</p>
+    </div>
+    <div class="controlos">
+      <label for="seletor-dia">Dia</label>
+      <select id="seletor-dia"></select>
+      <button type="button" id="botao-fonte">Mudar folha</button>
+    </div>
+  </header>
+
+  <section class="indicadores" aria-label="Indicadores principais">
+    <article class="indicador destaque">
+      <h2>ÚLTIMA HORA</h2>
+      <div class="valor" id="valor-agora">–</div>
+      <div class="detalhe" id="detalhe-agora"></div>
+    </article>
+    <article class="indicador">
+      <h2>ÚLTIMA NOITE</h2>
+      <div class="valor" id="valor-noite">–</div>
+      <div class="detalhe" id="detalhe-noite"></div>
+    </article>
+    <article class="indicador">
+      <h2>HORA MAIS AGITADA</h2>
+      <div class="valor" id="valor-maxima">–</div>
+      <div class="detalhe" id="detalhe-maxima"></div>
+    </article>
+    <article class="indicador">
+      <h2>HORA MAIS CALMA</h2>
+      <div class="valor" id="valor-minima">–</div>
+      <div class="detalhe" id="detalhe-minima"></div>
+    </article>
+  </section>
+
+  <section class="graficos">
+    <article class="grafico">
+      <div class="cabecalho-mapa">
+        <h2 id="titulo-mapa">MAPA DE CALOR</h2>
+        <div class="modos" role="group" aria-label="Período do mapa">
+          <button type="button" id="modo-dia" aria-pressed="true">Dia</button>
+          <button type="button" id="modo-noite" aria-pressed="false">Última noite</button>
+        </div>
+      </div>
+      <canvas id="mapa" role="img" aria-label="Mapa de calor do movimento dos pombos no xadrez"></canvas>
+      <div class="escala" aria-hidden="true"><span>Pouco movimento</span><span class="gradiente"></span><span>Muito movimento</span></div>
+      <p class="descricao-mapa" id="descricao-mapa"></p>
+    </article>
+    <article class="grafico">
+      <h2>MOVIMENTO POR HORA</h2>
+      <div class="barras" id="barras"></div>
+      <div class="rotulos-horas" id="rotulos-horas" aria-hidden="true"></div>
+      <p class="nota-barras">Toca numa barra para ver o mapa de calor dessa hora.</p>
+    </article>
+  </section>
+
+  <footer class="rodape">
+    <span class="fonte">CÂMARA DO XADREZ • Movimento medido pelo telemóvel do pombal.</span>
+    <span id="estado-atualizacao"></span>
+  </footer>
+</main>
+
+<script>
+'use strict';
+
+// ── Configuração ─────────────────────────────────────────────
+const CHAVE_URL_FOLHA = 'pombal1-xadrez-url-csv';
+const PREFIXO_URL_VALIDO = 'https://docs.google.com/spreadsheets/';
+const INTERVALO_ATUALIZACAO_MS = 5 * 60 * 1000;
+const COLUNA = { DIA: 0, HORA: 1, ATIVIDADE: 2, IMAGENS: 3, COLUNAS: 4, LINHAS: 5, GRELHA: 6, FUNDO: 7 };
+const HORAS_POR_DIA = 24;
+const HORA_INICIO_NOITE = 22;
+const HORA_FIM_NOITE = 6;
+const DIAS_PARA_O_NORMAL = 7;
+const MINIMO_DIAS_PARA_O_NORMAL = 3;
+const RAZAO_AGITADOS = 1.5;
+const RAZAO_CALMOS = 0.6;
+const BASE_GRELHA = 36;
+const DIGITOS_POR_ZONA = 2;
+const ESCALA_GRELHA = 1000;
+const EXPOENTE_CONTRASTE = 0.6;       // realça as zonas com pouco movimento sem as confundir com as de muito
+const OPACIDADE_CALOR = 150;          // 0-255
+const ALTURA_MINIMA_BARRA = 3;        // %
+const PERCENTAGEM = 100;
+const INTERVALO_ROTULOS_HORAS = 3;
+const MS_POR_DIA = 86400000;
+const TERCO = 1 / 3;
+const DOIS_TERCOS = 2 / 3;
+const CORES_CALOR = [
+  { posicao: 0, rgb: [43, 182, 115] },
+  { posicao: 0.5, rgb: [255, 200, 97] },
+  { posicao: 1, rgb: [229, 72, 77] }
+];
+const MODO = { DIA: 'dia', NOITE: 'noite', HORA: 'hora' };
+const CLASSE_ESTADO = { Calmos: 'calmos', Normal: 'normal', Agitados: 'agitados' };
+
+const estado = { blocos: [], fundo: null, dia: null, modo: MODO.DIA, hora: null, temporizador: null };
+
+// ── Leitura da folha ─────────────────────────────────────────
+function lerUrlGuardado() {
+  try { return localStorage.getItem(CHAVE_URL_FOLHA) || ''; } catch { return ''; }
+}
+
+function guardarUrl(url) {
+  try { localStorage.setItem(CHAVE_URL_FOLHA, url); } catch { /* sem armazenamento: o link fica só nesta sessão */ }
+}
+
+function analisarCsv(texto) {
+  const linhas = [];
+  let linha = [], campo = '', dentroDeAspas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const caracter = texto[i];
+    if (dentroDeAspas) {
+      if (caracter === '"' && texto[i + 1] === '"') { campo += '"'; i++; }
+      else if (caracter === '"') dentroDeAspas = false;
+      else campo += caracter;
+      continue;
+    }
+    if (caracter === '"') dentroDeAspas = true;
+    else if (caracter === ',') { linha.push(campo); campo = ''; }
+    else if (caracter === '\n') { linha.push(campo); linhas.push(linha); linha = []; campo = ''; }
+    else if (caracter !== '\r') campo += caracter;
+  }
+  if (campo !== '' || linha.length) { linha.push(campo); linhas.push(linha); }
+  return linhas;
+}
+
+function normalizarDia(texto) {
+  const valor = (texto || '').trim();
+  const iso = valor.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const europeu = valor.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (europeu) return `${europeu[3]}-${europeu[2].padStart(2, '0')}-${europeu[1].padStart(2, '0')}`;
+  return null;
+}
+
+function lerHora(texto) {
+  const partes = (texto || '').trim().match(/^(\d{1,2}):\d{2}/);
+  return partes ? Number(partes[1]) : null;
+}
+
+function lerNumero(texto) {
+  const numero = Number(String(texto || '').trim().replace(',', '.'));
+  return Number.isFinite(numero) ? numero : null;
+}
+
+function descodificarGrelha(texto, colunas, linhas) {
+  const limpo = (texto || '').trim();
+  if (limpo.length !== colunas * linhas * DIGITOS_POR_ZONA) return null;
+  const valores = [];
+  for (let i = 0; i < limpo.length; i += DIGITOS_POR_ZONA) {
+    const valor = parseInt(limpo.slice(i, i + DIGITOS_POR_ZONA), BASE_GRELHA);
+    if (Number.isNaN(valor)) return null;
+    valores.push(valor / ESCALA_GRELHA);
+  }
+  return valores;
+}
+
+function converterEmBloco(linha) {
+  const dia = normalizarDia(linha[COLUNA.DIA]);
+  const hora = lerHora(linha[COLUNA.HORA]);
+  const atividade = lerNumero(linha[COLUNA.ATIVIDADE]);
+  const imagens = lerNumero(linha[COLUNA.IMAGENS]);
+  const colunas = lerNumero(linha[COLUNA.COLUNAS]);
+  const linhas = lerNumero(linha[COLUNA.LINHAS]);
+  if (!dia || hora === null || atividade === null || !imagens || !colunas || !linhas) return null;
+  const grelha = descodificarGrelha(linha[COLUNA.GRELHA], colunas, linhas);
+  if (!grelha) return null;
+  return Object.freeze({ dia, hora, atividade, imagens, colunas, linhas, grelha });
+}
+
+function descodificarFundo(texto) {
+  const partes = (texto || '').trim().match(/^(\d+)x(\d+):([A-Za-z0-9+/]+=*)$/);
+  if (!partes) return null;
+  const largura = Number(partes[1]);
+  const altura = Number(partes[2]);
+  const binario = atob(partes[3]);
+  if (binario.length !== largura * altura) return null;
+  const pixeis = Uint8Array.from(binario, caracter => caracter.charCodeAt(0));
+  return Object.freeze({ largura, altura, pixeis });
+}
+
+function eLinhaDeDados(linha) {
+  const primeiro = (linha[COLUNA.DIA] || '').trim().toLowerCase();
+  return primeiro !== '' && primeiro !== 'dia';
+}
+
+async function carregarFolha(urlFolha) {
+  const resposta = await fetch(urlFolha, { cache: 'no-store' });
+  if (!resposta.ok) throw new Error(`a folha respondeu com o código ${resposta.status}`);
+  const linhas = analisarCsv(await resposta.text()).filter(eLinhaDeDados);
+  const blocos = linhas.map(converterEmBloco).filter(Boolean);
+  const comFundo = [...linhas].reverse().find(linha => (linha[COLUNA.FUNDO] || '').trim() !== '');
+  return { blocos, fundo: comFundo ? descodificarFundo(comFundo[COLUNA.FUNDO]) : null };
+}
+
+// ── Datas ────────────────────────────────────────────────────
+function diaLocal(data) {
+  const doisDigitos = numero => String(numero).padStart(2, '0');
+  return `${data.getFullYear()}-${doisDigitos(data.getMonth() + 1)}-${doisDigitos(data.getDate())}`;
+}
+
+function diaAnterior(dia, dias = 1) {
+  const [ano, mes, diaDoMes] = dia.split('-').map(Number);
+  return diaLocal(new Date(ano, mes - 1, diaDoMes - dias));
+}
+
+function nomeDoDia(dia) {
+  const hoje = diaLocal(new Date());
+  if (dia === hoje) return 'Hoje';
+  if (dia === diaAnterior(hoje)) return 'Ontem';
+  const [ano, mes, diaDoMes] = dia.split('-');
+  return `${diaDoMes}/${mes}/${ano}`;
+}
+
+function formatarHora(hora) {
+  return `${String(hora).padStart(2, '0')}h`;
+}
+
+function formatarAtividade(valor) {
+  return `${valor.toLocaleString('pt-PT', { maximumFractionDigits: 2 })} % de movimento`;
+}
+
+// ── Cálculos ─────────────────────────────────────────────────
+function mediaPonderada(blocos) {
+  const imagens = blocos.reduce((soma, bloco) => soma + bloco.imagens, 0);
+  if (!imagens) return null;
+  return blocos.reduce((soma, bloco) => soma + bloco.atividade * bloco.imagens, 0) / imagens;
+}
+
+function grelhaMedia(blocos) {
+  if (!blocos.length) return null;
+  const { colunas, linhas } = blocos[blocos.length - 1];
+  const doMesmoTamanho = blocos.filter(bloco => bloco.colunas === colunas && bloco.linhas === linhas);
+  const imagens = doMesmoTamanho.reduce((soma, bloco) => soma + bloco.imagens, 0);
+  const valores = new Array(colunas * linhas).fill(0).map((_, zona) =>
+    doMesmoTamanho.reduce((soma, bloco) => soma + bloco.grelha[zona] * bloco.imagens, 0) / imagens);
+  return { colunas, linhas, valores };
+}
+
+function blocosDoDia(blocos, dia) {
+  return blocos.filter(bloco => bloco.dia === dia);
+}
+
+function blocosDaHora(blocos, dia, hora) {
+  return blocos.filter(bloco => bloco.dia === dia && bloco.hora === hora);
+}
+
+// A noite que acabou (ou está a decorrer) hoje: das 22h de ontem às 6h de hoje
+function blocosDaUltimaNoite(blocos, hoje) {
+  const ontem = diaAnterior(hoje);
+  return blocos.filter(bloco =>
+    (bloco.dia === ontem && bloco.hora >= HORA_INICIO_NOITE) || (bloco.dia === hoje && bloco.hora < HORA_FIM_NOITE));
+}
+
+function atividadePorHora(blocos, dia) {
+  return Array.from({ length: HORAS_POR_DIA }, (_, hora) => mediaPonderada(blocosDaHora(blocos, dia, hora)));
+}
+
+function mediana(valores) {
+  const ordenados = [...valores].sort((a, b) => a - b);
+  const meio = Math.floor(ordenados.length / 2);
+  return ordenados.length % 2 ? ordenados[meio] : (ordenados[meio - 1] + ordenados[meio]) / 2;
+}
+
+// O «normal» de uma hora é a mediana dessa mesma hora nos dias anteriores
+function normalDaHora(blocos, dia, hora) {
+  const valores = Array.from({ length: DIAS_PARA_O_NORMAL }, (_, indice) =>
+    mediaPonderada(blocosDaHora(blocos, diaAnterior(dia, indice + 1), hora))).filter(valor => valor !== null);
+  return valores.length >= MINIMO_DIAS_PARA_O_NORMAL ? mediana(valores) : null;
+}
+
+function normalDaNoite(blocos, hoje) {
+  const valores = Array.from({ length: DIAS_PARA_O_NORMAL }, (_, indice) =>
+    mediaPonderada(blocosDaUltimaNoite(blocos, diaAnterior(hoje, indice + 1)))).filter(valor => valor !== null);
+  return valores.length >= MINIMO_DIAS_PARA_O_NORMAL ? mediana(valores) : null;
+}
+
+function classificar(valor, normal) {
+  if (valor === null || normal === null) return null;
+  if (normal === 0) return valor === 0 ? 'Normal' : 'Agitados';
+  const razao = valor / normal;
+  if (razao >= RAZAO_AGITADOS) return 'Agitados';
+  if (razao <= RAZAO_CALMOS) return 'Calmos';
+  return 'Normal';
+}
+
+function corCalor(posicao) {
+  const fim = CORES_CALOR.findIndex(cor => cor.posicao >= posicao);
+  if (fim <= 0) return CORES_CALOR[Math.max(fim, 0)].rgb;
+  const inicio = CORES_CALOR[fim - 1];
+  const destino = CORES_CALOR[fim];
+  const fator = (posicao - inicio.posicao) / (destino.posicao - inicio.posicao);
+  return inicio.rgb.map((canal, indice) => Math.round(canal + (destino.rgb[indice] - canal) * fator));
+}
+
+function zonaMaisMovimentada({ colunas, linhas, valores }) {
+  const maximo = Math.max(...valores);
+  if (maximo <= 0) return null;
+  const indice = valores.indexOf(maximo);
+  const coluna = (indice % colunas + 0.5) / colunas;
+  const linha = (Math.floor(indice / colunas) + 0.5) / linhas;
+  const vertical = linha < TERCO ? 'em cima' : linha < DOIS_TERCOS ? 'a meio' : 'em baixo';
+  const horizontal = coluna < TERCO ? 'à esquerda' : coluna < DOIS_TERCOS ? 'ao centro' : 'à direita';
+  return `${vertical}, ${horizontal}`;
+}
+
+// ── Desenho ──────────────────────────────────────────────────
+function criarCanvas(largura, altura) {
+  const canvas = document.createElement('canvas');
+  canvas.width = largura;
+  canvas.height = altura;
+  return canvas;
+}
+
+function imagemDoFundo(fundo) {
+  const canvas = criarCanvas(fundo.largura, fundo.altura);
+  const contexto = canvas.getContext('2d');
+  const imagem = contexto.createImageData(fundo.largura, fundo.altura);
+  fundo.pixeis.forEach((cinzento, indice) => {
+    imagem.data.set([cinzento, cinzento, cinzento, 255], indice * 4);
+  });
+  contexto.putImageData(imagem, 0, 0);
+  return canvas;
+}
+
+function imagemDoCalor({ colunas, linhas, valores }) {
+  const canvas = criarCanvas(colunas, linhas);
+  const contexto = canvas.getContext('2d');
+  const imagem = contexto.createImageData(colunas, linhas);
+  const maximo = Math.max(...valores);
+  valores.forEach((valor, indice) => {
+    const posicao = maximo > 0 ? Math.pow(valor / maximo, EXPOENTE_CONTRASTE) : 0;
+    imagem.data.set([...corCalor(posicao), OPACIDADE_CALOR], indice * 4);
+  });
+  contexto.putImageData(imagem, 0, 0);
+  return canvas;
+}
+
+function desenharMapa(grelha) {
+  const canvas = document.getElementById('mapa');
+  const escala = window.devicePixelRatio || 1;
+  canvas.width = Math.round(canvas.clientWidth * escala) || 640;
+  canvas.height = Math.round(canvas.width * 9 / 16);
+  const contexto = canvas.getContext('2d');
+  contexto.clearRect(0, 0, canvas.width, canvas.height);
+  contexto.imageSmoothingEnabled = true;
+  if (estado.fundo) contexto.drawImage(imagemDoFundo(estado.fundo), 0, 0, canvas.width, canvas.height);
+  if (grelha) contexto.drawImage(imagemDoCalor(grelha), 0, 0, canvas.width, canvas.height);
+}
+
+function descreverMapa(grelha, blocos) {
+  if (!grelha) return 'Sem registos neste período.';
+  const zona = zonaMaisMovimentada(grelha);
+  const media = mediaPonderada(blocos);
+  if (!zona) return 'Sem movimento registado neste período.';
+  return `Mais movimento ${zona}. Média: ${formatarAtividade(media)}.`;
+}
+
+function selecaoDoMapa() {
+  const hoje = diaLocal(new Date());
+  if (estado.modo === MODO.NOITE) {
+    return { titulo: 'MAPA DE CALOR · ÚLTIMA NOITE (22h–6h)', blocos: blocosDaUltimaNoite(estado.blocos, hoje) };
+  }
+  if (estado.modo === MODO.HORA) {
+    return { titulo: `MAPA DE CALOR · ${formatarHora(estado.hora)}`, blocos: blocosDaHora(estado.blocos, estado.dia, estado.hora) };
+  }
+  return { titulo: `MAPA DE CALOR · ${nomeDoDia(estado.dia).toUpperCase()}`, blocos: blocosDoDia(estado.blocos, estado.dia) };
+}
+
+function mostrarMapa() {
+  const { titulo, blocos } = selecaoDoMapa();
+  const grelha = grelhaMedia(blocos);
+  document.getElementById('titulo-mapa').textContent = titulo;
+  document.getElementById('descricao-mapa').textContent = descreverMapa(grelha, blocos);
+  document.getElementById('mapa').setAttribute('aria-label', `${titulo}. ${descreverMapa(grelha, blocos)}`);
+  document.getElementById('modo-dia').setAttribute('aria-pressed', String(estado.modo === MODO.DIA));
+  document.getElementById('modo-noite').setAttribute('aria-pressed', String(estado.modo === MODO.NOITE));
+  desenharMapa(grelha);
+}
+
+function criarBarra(hora, atividade, maximo) {
+  const barra = document.createElement('button');
+  barra.type = 'button';
+  barra.className = 'barra-hora';
+  if (atividade === null) {
+    barra.classList.add('sem-dados');
+    barra.disabled = true;
+    barra.style.height = `${ALTURA_MINIMA_BARRA}%`;
+    barra.setAttribute('aria-label', `${formatarHora(hora)}: sem registos`);
+    return barra;
+  }
+  const posicao = maximo > 0 ? atividade / maximo : 0;
+  barra.style.height = `${Math.max(ALTURA_MINIMA_BARRA, posicao * PERCENTAGEM)}%`;
+  barra.style.background = `rgb(${corCalor(posicao).join(',')})`;
+  barra.setAttribute('aria-label', `${formatarHora(hora)}: ${formatarAtividade(atividade)}`);
+  barra.setAttribute('aria-pressed', String(estado.modo === MODO.HORA && estado.hora === hora));
+  barra.addEventListener('click', () => escolherHora(hora));
+  return barra;
+}
+
+function mostrarBarras() {
+  const porHora = atividadePorHora(estado.blocos, estado.dia);
+  const maximo = Math.max(0, ...porHora.filter(valor => valor !== null));
+  document.getElementById('barras').replaceChildren(...porHora.map((atividade, hora) => criarBarra(hora, atividade, maximo)));
+  document.getElementById('rotulos-horas').replaceChildren(...porHora.map((_, hora) => {
+    const rotulo = document.createElement('span');
+    rotulo.textContent = hora % INTERVALO_ROTULOS_HORAS === 0 ? String(hora) : '';
+    return rotulo;
+  }));
+}
+
+function mostrarIndicador(prefixo, valor, detalhe) {
+  const elemento = document.getElementById(`valor-${prefixo}`);
+  elemento.textContent = valor;
+  elemento.className = `valor ${CLASSE_ESTADO[valor] || ''}`;
+  document.getElementById(`detalhe-${prefixo}`).textContent = detalhe;
+}
+
+function mostrarIndicadorAgora() {
+  const ultimo = estado.blocos[estado.blocos.length - 1];
+  if (!ultimo) { mostrarIndicador('agora', '–', 'Ainda sem registos.'); return; }
+  const atividade = mediaPonderada(blocosDaHora(estado.blocos, ultimo.dia, ultimo.hora));
+  const normal = normalDaHora(estado.blocos, ultimo.dia, ultimo.hora);
+  const classe = classificar(atividade, normal);
+  const quando = `${nomeDoDia(ultimo.dia)}, ${formatarHora(ultimo.hora)}`;
+  mostrarIndicador('agora', classe || formatarHora(ultimo.hora),
+    classe ? `${quando} · ${formatarAtividade(atividade)}` : `${formatarAtividade(atividade)} · a aprender o normal`);
+}
+
+function mostrarIndicadorNoite() {
+  const hoje = diaLocal(new Date());
+  const atividade = mediaPonderada(blocosDaUltimaNoite(estado.blocos, hoje));
+  if (atividade === null) { mostrarIndicador('noite', '–', 'Sem registos da última noite.'); return; }
+  const classe = classificar(atividade, normalDaNoite(estado.blocos, hoje));
+  mostrarIndicador('noite', classe || '–', classe ? formatarAtividade(atividade) : `${formatarAtividade(atividade)} · a aprender o normal`);
+}
+
+function mostrarExtremos() {
+  const porHora = atividadePorHora(estado.blocos, estado.dia)
+    .map((atividade, hora) => ({ hora, atividade }))
+    .filter(item => item.atividade !== null);
+  if (!porHora.length) {
+    mostrarIndicador('maxima', '–', '');
+    mostrarIndicador('minima', '–', '');
+    return;
+  }
+  const maxima = porHora.reduce((a, b) => (b.atividade > a.atividade ? b : a));
+  const minima = porHora.reduce((a, b) => (b.atividade < a.atividade ? b : a));
+  mostrarIndicador('maxima', formatarHora(maxima.hora), formatarAtividade(maxima.atividade));
+  mostrarIndicador('minima', formatarHora(minima.hora), formatarAtividade(minima.atividade));
+}
+
+function preencherSeletorDias() {
+  const hoje = diaLocal(new Date());
+  const dias = [...new Set([hoje, ...estado.blocos.map(bloco => bloco.dia)])].sort().reverse();
+  const seletor = document.getElementById('seletor-dia');
+  seletor.replaceChildren(...dias.map(dia => new Option(nomeDoDia(dia), dia)));
+  if (!dias.includes(estado.dia)) estado.dia = hoje;
+  seletor.value = estado.dia;
+}
+
+function mostrarTudo() {
+  preencherSeletorDias();
+  mostrarIndicadorAgora();
+  mostrarIndicadorNoite();
+  mostrarExtremos();
+  mostrarBarras();
+  mostrarMapa();
+  const total = estado.blocos.length;
+  document.getElementById('subtitulo').textContent = total
+    ? `${total} horas registadas · mapa de calor: verde = pouco movimento, vermelho = muito`
+    : 'Ainda sem registos: o telemóvel do pombal envia o primeiro ao fim de uma hora.';
+}
+
+// ── Interação ────────────────────────────────────────────────
+function escolherHora(hora) {
+  const mesmaHora = estado.modo === MODO.HORA && estado.hora === hora;
+  estado.modo = mesmaHora ? MODO.DIA : MODO.HORA;
+  estado.hora = mesmaHora ? null : hora;
+  mostrarBarras();
+  mostrarMapa();
+}
+
+function escolherModo(modo) {
+  estado.modo = modo;
+  estado.hora = null;
+  mostrarBarras();
+  mostrarMapa();
+}
+
+async function atualizar() {
+  const url = lerUrlGuardado();
+  const estadoAtualizacao = document.getElementById('estado-atualizacao');
+  try {
+    const { blocos, fundo } = await carregarFolha(url);
+    estado.blocos = blocos;
+    estado.fundo = fundo;
+    mostrarTudo();
+    estadoAtualizacao.textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`;
+    estadoAtualizacao.classList.remove('aviso');
+  } catch (erro) {
+    estadoAtualizacao.textContent = `Não consegui ler a folha: ${erro.message}`;
+    estadoAtualizacao.classList.add('aviso');
+  }
+}
+
+function mostrarPainel() {
+  document.getElementById('ligacao').hidden = true;
+  document.getElementById('painel').hidden = false;
+  clearInterval(estado.temporizador);
+  atualizar();
+  estado.temporizador = setInterval(atualizar, INTERVALO_ATUALIZACAO_MS);
+}
+
+function mostrarLigacao() {
+  clearInterval(estado.temporizador);
+  document.getElementById('painel').hidden = true;
+  document.getElementById('ligacao').hidden = false;
+  document.getElementById('campo-url').value = lerUrlGuardado();
+}
+
+function ligarFolha(evento) {
+  evento.preventDefault();
+  const url = document.getElementById('campo-url').value.trim();
+  const erro = document.getElementById('erro-ligacao');
+  if (!url.startsWith(PREFIXO_URL_VALIDO) || !url.includes('output=csv')) {
+    erro.textContent = 'Esse link não parece ser o da folha publicada em CSV (deve terminar em output=csv).';
+    return;
+  }
+  erro.textContent = '';
+  guardarUrl(url);
+  mostrarPainel();
+}
+
+function iniciar() {
+  estado.dia = diaLocal(new Date());
+  document.getElementById('formulario-ligacao').addEventListener('submit', ligarFolha);
+  document.getElementById('botao-fonte').addEventListener('click', mostrarLigacao);
+  document.getElementById('modo-dia').addEventListener('click', () => escolherModo(MODO.DIA));
+  document.getElementById('modo-noite').addEventListener('click', () => escolherModo(MODO.NOITE));
+  document.getElementById('seletor-dia').addEventListener('change', evento => {
+    estado.dia = evento.target.value;
+    escolherModo(MODO.DIA);
+    mostrarExtremos();
+  });
+  window.addEventListener('resize', mostrarMapa);
+  if (lerUrlGuardado()) mostrarPainel(); else mostrarLigacao();
+}
+
+iniciar();
+</script>
+</body>
+</html>
