@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Mede o movimento dos pombos na zona do xadrez (pombal 1) pela câmara Tapo.
+"""Mede o movimento dos pombos por uma câmara do pombal.
 
-Corre no telemóvel Android antigo do pombal (Termux), na mesma rede Wi-Fi da câmara.
+Zonas:
+    xadrez — pombal 1 (pombal novo), câmara Tapo   → folha «Pombal - Xadrez»
+    meio   — pombal 2 (pombal do meio), câmara eWeLink → folha «Pombal - Meio»
+
+Corre no telemóvel Android antigo do pombal (Termux), na mesma rede Wi-Fi das câmaras.
 Lê a imagem da câmara com o ffmpeg, compara cada imagem com a anterior e conta, em cada
 zona da imagem, quantas vezes houve movimento. De hora a hora envia o resumo ao script
-Google, que o guarda na folha «Pombal - Xadrez»; a página pombal1-xadrez.html desenha
-com esses dados o mapa de calor e as barras de movimento por hora.
+Google, que o guarda na folha da zona; a página pombal1-xadrez.html (?zona=meio para o
+pombal do meio) desenha com esses dados o mapa de calor e as barras de movimento por hora.
 
 Uso:
-    python pombal_xadrez.py          # funcionamento normal (blocos de 1 hora)
-    python pombal_xadrez.py --teste  # blocos de 2 minutos, para confirmar que tudo chega à folha
+    python pombal_xadrez.py                     # xadrez, blocos de 1 hora
+    python pombal_xadrez.py --zona meio         # pombal do meio, blocos de 1 hora
+    python pombal_xadrez.py --zona meio --teste # blocos de 2 minutos, para confirmar que chega à folha
 """
 from __future__ import annotations
 
@@ -29,10 +34,7 @@ from datetime import datetime
 from pathlib import Path
 
 PASTA = Path(__file__).resolve().parent
-FICHEIRO_CONFIG = PASTA / "config-xadrez.json"
 FICHEIRO_CONFIG_COMEDOURO = PASTA / "config.json"      # do programa da zona de alimentação
-FICHEIRO_PENDENTES = PASTA / "xadrez-por-enviar.json"
-FICHEIRO_ERROS_FFMPEG = PASTA / "ffmpeg-xadrez.log"
 
 # Imagem pequena e a cinzento: chega para ver movimento e é leve para um telemóvel antigo
 LARGURA = 160
@@ -55,7 +57,7 @@ TEMPO_LIMITE_PEDIDO_SEGUNDOS = 30
 CARACTERES_ERRO_FFMPEG = 300
 
 PORTA_RTSP = 554
-FLUXO_PREDEFINIDO = "stream2"    # fluxo de baixa resolução da Tapo
+FLUXO_PREDEFINIDO = "stream2"    # fluxo de baixa resolução da Tapo (configs antigas do xadrez não o guardam)
 ESCALA_GRELHA = 1000             # cada zona: permilagem do tempo com movimento (0-1000)
 DIGITOS_BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
 BASE_GRELHA = len(DIGITOS_BASE36)
@@ -65,7 +67,41 @@ MS_POR_SEGUNDO = 1000
 PERMISSOES_SO_DONO = 0o600
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-registo = logging.getLogger("xadrez")
+registo = logging.getLogger("movimento")
+
+
+# ── Zonas (uma câmara cada) ──────────────────────────────────
+@dataclass(frozen=True)
+class Zona:
+    nome: str                 # vai no evento; o script escolhe a folha por este nome
+    descricao: str
+    marca_camara: str
+    ajuda_conta: str
+    utilizador_predefinido: str
+    fluxo_predefinido: str
+
+    @property
+    def ficheiro_config(self) -> Path:
+        return PASTA / f"config-{self.nome}.json"
+
+    @property
+    def ficheiro_pendentes(self) -> Path:
+        return PASTA / f"{self.nome}-por-enviar.json"
+
+    @property
+    def ficheiro_erros_ffmpeg(self) -> Path:
+        return PASTA / f"ffmpeg-{self.nome}.log"
+
+
+ZONAS = {
+    "xadrez": Zona("xadrez", "o xadrez (pombal novo)", "Tapo",
+                   "Usa a «Conta da câmara» criada na app Tapo, não a conta da app.",
+                   "", FLUXO_PREDEFINIDO),
+    "meio": Zona("meio", "o pombal do meio", "eWeLink",
+                 "Usa a «Conta RTSP» e a «Senha RTSP» da câmara na app eWeLink.",
+                 "rtsp", "av_stream/ch0"),
+}
+ZONA_PREDEFINIDA = "xadrez"
 
 
 # ── Configuração ─────────────────────────────────────────────
@@ -100,35 +136,37 @@ def perguntar(texto: str, predefinido: str = "") -> str:
     return resposta or predefinido
 
 
-def criar_configuracao() -> Configuracao:
-    """Primeira vez: pergunta os dados da câmara Tapo. O URL e a chave vêm do programa da alimentação."""
-    print("Configuração da câmara do xadrez (só é pedida uma vez).")
-    print("Usa a «Conta da câmara» criada na app Tapo, não a conta da app.\n")
+def criar_configuracao(zona: Zona) -> Configuracao:
+    """Primeira vez: pergunta os dados da câmara. O URL e a chave vêm do programa da alimentação."""
+    print(f"Configuração da câmara de {zona.descricao} (só é pedida uma vez).")
+    print(f"{zona.ajuda_conta}\n")
     comedouro = ler_json(FICHEIRO_CONFIG_COMEDOURO) or {}
     dados = {
-        "ip_camara": perguntar("IP da câmara Tapo"),
-        "utilizador": perguntar("Utilizador da conta da câmara"),
+        "ip_camara": perguntar(f"IP da câmara {zona.marca_camara}"),
+        "utilizador": perguntar("Utilizador da conta da câmara", zona.utilizador_predefinido),
         "palavra_passe": perguntar("Palavra-passe da conta da câmara"),
         "url_script": comedouro.get("url_script") or perguntar("URL do script Google (termina em /exec)"),
         "chave": comedouro.get("chave") or perguntar("CHAVE_ALIMENTACAO"),
+        "fluxo": perguntar("Caminho do vídeo na câmara", zona.fluxo_predefinido),
     }
     if comedouro.get("url_script"):
         print("Uso o mesmo URL do script e a mesma chave do programa da alimentação.")
-    FICHEIRO_CONFIG.write_text(json.dumps(dados, indent=2, ensure_ascii=False), encoding="utf-8")
-    FICHEIRO_CONFIG.chmod(PERMISSOES_SO_DONO)
+    zona.ficheiro_config.write_text(json.dumps(dados, indent=2, ensure_ascii=False), encoding="utf-8")
+    zona.ficheiro_config.chmod(PERMISSOES_SO_DONO)
     return Configuracao(**dados)
 
 
-def carregar_configuracao() -> Configuracao:
-    dados = ler_json(FICHEIRO_CONFIG)
+def carregar_configuracao(zona: Zona) -> Configuracao:
+    ficheiro = zona.ficheiro_config
+    dados = ler_json(ficheiro)
     if dados is None:
         if not sys.stdin.isatty():
-            raise SystemExit(f"Falta o {FICHEIRO_CONFIG.name}: corre o programa uma vez à mão para o criar.")
-        return criar_configuracao()
+            raise SystemExit(f"Falta o {ficheiro.name}: corre o programa uma vez à mão para o criar.")
+        return criar_configuracao(zona)
     try:
         return Configuracao(**dados)
     except TypeError as erro:
-        raise SystemExit(f"Faltam campos em {FICHEIRO_CONFIG.name}: {erro}") from erro
+        raise SystemExit(f"Faltam campos em {ficheiro.name}: {erro}") from erro
 
 
 # ── Deteção de movimento ─────────────────────────────────────
@@ -191,10 +229,11 @@ def codificar_fundo(quadro: bytes) -> str | None:
     return f"{LARGURA}x{ALTURA}:{base64.b64encode(quadro).decode('ascii')}"
 
 
-def evento_do_bloco(bloco: Bloco) -> dict[str, object]:
+def evento_do_bloco(zona: Zona, bloco: Bloco) -> dict[str, object]:
     atividade = bloco.pixeis_em_movimento / (TOTAL_PIXEIS * bloco.quadros) * PERCENTAGEM
     evento: dict[str, object] = {
-        "evento": "xadrez",
+        "evento": "xadrez",          # tipo de evento «movimento por câmara»; o nome ficou do primeiro
+        "zona": zona.nome,
         "inicio": int(bloco.inicio.timestamp() * MS_POR_SEGUNDO),
         "quadros": bloco.quadros,
         "atividade": round(atividade, CASAS_DECIMAIS_ATIVIDADE),
@@ -209,20 +248,21 @@ def evento_do_bloco(bloco: Bloco) -> dict[str, object]:
 # ── Envio para o script Google ───────────────────────────────
 @dataclass
 class Estado:
+    zona: Zona
     bloco: Bloco
     pendentes: list[dict[str, object]]
 
 
-def carregar_pendentes() -> list[dict[str, object]]:
+def carregar_pendentes(zona: Zona) -> list[dict[str, object]]:
     try:
-        dados = json.loads(FICHEIRO_PENDENTES.read_text(encoding="utf-8"))
+        dados = json.loads(zona.ficheiro_pendentes.read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
         return []
     return dados if isinstance(dados, list) else []
 
 
-def guardar_pendentes(pendentes: list[dict[str, object]]) -> None:
-    FICHEIRO_PENDENTES.write_text(json.dumps(pendentes), encoding="utf-8")
+def guardar_pendentes(estado: Estado) -> None:
+    estado.zona.ficheiro_pendentes.write_text(json.dumps(estado.pendentes), encoding="utf-8")
 
 
 def enviar_evento(config: Configuracao, evento: dict[str, object]) -> bool:
@@ -244,7 +284,7 @@ def enviar_pendentes(config: Configuracao, estado: Estado) -> None:
     if not estado.pendentes:
         return
     estado.pendentes = [evento for evento in estado.pendentes if not enviar_evento(config, evento)]
-    guardar_pendentes(estado.pendentes)
+    guardar_pendentes(estado)
 
 
 def fechar_bloco(estado: Estado) -> None:
@@ -252,11 +292,11 @@ def fechar_bloco(estado: Estado) -> None:
     if bloco.quadros == 0:
         registo.info("Bloco das %s sem imagens válidas; não envio nada.", bloco.inicio.strftime("%H:%M"))
         return
-    evento = evento_do_bloco(bloco)
-    registo.info("Bloco das %s: %s imagens, %.2f %% de movimento.",
-                 bloco.inicio.strftime("%H:%M"), bloco.quadros, evento["atividade"])
+    evento = evento_do_bloco(estado.zona, bloco)
+    registo.info("[%s] Bloco das %s: %s imagens, %.2f %% de movimento.",
+                 estado.zona.nome, bloco.inicio.strftime("%H:%M"), bloco.quadros, evento["atividade"])
     estado.pendentes = [*estado.pendentes, evento]
-    guardar_pendentes(estado.pendentes)
+    guardar_pendentes(estado)
 
 
 # ── Câmara (ffmpeg) ──────────────────────────────────────────
@@ -274,9 +314,9 @@ def ler_quadros(processo: subprocess.Popen) -> Iterator[bytes]:
         yield quadro
 
 
-def ultimo_erro_ffmpeg() -> str:
+def ultimo_erro_ffmpeg(zona: Zona) -> str:
     try:
-        texto = FICHEIRO_ERROS_FFMPEG.read_text(encoding="utf-8", errors="replace").strip()
+        texto = zona.ficheiro_erros_ffmpeg.read_text(encoding="utf-8", errors="replace").strip()
     except FileNotFoundError:
         return ""
     return texto[-CARACTERES_ERRO_FFMPEG:]
@@ -297,20 +337,20 @@ def processar_quadros(config: Configuracao, quadros: Iterator[bytes], estado: Es
 
 
 def ler_camara_ate_falhar(config: Configuracao, estado: Estado, minutos_por_bloco: int) -> None:
-    with FICHEIRO_ERROS_FFMPEG.open("wb") as erros:
+    with estado.zona.ficheiro_erros_ffmpeg.open("wb") as erros:
         processo = subprocess.Popen(comando_ffmpeg(config.url_rtsp), stdout=subprocess.PIPE, stderr=erros)
         try:
             processar_quadros(config, ler_quadros(processo), estado, minutos_por_bloco)
         finally:
             processo.kill()
             processo.wait()
-    registo.warning("A câmara deixou de enviar imagem. %s", ultimo_erro_ffmpeg() or "Sem mensagem do ffmpeg.")
+    registo.warning("A câmara deixou de enviar imagem. %s", ultimo_erro_ffmpeg(estado.zona) or "Sem mensagem do ffmpeg.")
 
 
-def vigiar(config: Configuracao, minutos_por_bloco: int) -> None:
-    estado = Estado(Bloco(inicio_do_bloco(datetime.now(), minutos_por_bloco)), carregar_pendentes())
+def vigiar(zona: Zona, config: Configuracao, minutos_por_bloco: int) -> None:
+    estado = Estado(zona, Bloco(inicio_do_bloco(datetime.now(), minutos_por_bloco)), carregar_pendentes(zona))
     enviar_pendentes(config, estado)
-    registo.info("A vigiar o xadrez na câmara %s (blocos de %d min).", config.ip_camara, minutos_por_bloco)
+    registo.info("A vigiar %s na câmara %s (blocos de %d min).", zona.descricao, config.ip_camara, minutos_por_bloco)
     try:
         while True:
             ler_camara_ate_falhar(config, estado, minutos_por_bloco)
@@ -321,11 +361,23 @@ def vigiar(config: Configuracao, minutos_por_bloco: int) -> None:
         enviar_pendentes(config, estado)
 
 
+def escolher_zona(argumentos: list[str]) -> Zona:
+    if "--zona" not in argumentos:
+        return ZONAS[ZONA_PREDEFINIDA]
+    posicao = argumentos.index("--zona") + 1
+    nome = argumentos[posicao] if posicao < len(argumentos) else ""
+    if nome not in ZONAS:
+        raise SystemExit(f"Zona desconhecida: «{nome}». Escolhe uma de: {', '.join(ZONAS)}")
+    return ZONAS[nome]
+
+
 def main() -> None:
     if shutil.which("ffmpeg") is None:
         raise SystemExit("Falta o ffmpeg. No Termux escreve: pkg install ffmpeg")
-    minutos = MINUTOS_POR_BLOCO_TESTE if "--teste" in sys.argv else MINUTOS_POR_BLOCO
-    vigiar(carregar_configuracao(), minutos)
+    argumentos = sys.argv[1:]
+    zona = escolher_zona(argumentos)
+    minutos = MINUTOS_POR_BLOCO_TESTE if "--teste" in argumentos else MINUTOS_POR_BLOCO
+    vigiar(zona, carregar_configuracao(zona), minutos)
 
 
 if __name__ == "__main__":
