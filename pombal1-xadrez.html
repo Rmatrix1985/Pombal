@@ -202,11 +202,13 @@
 const ZONAS = {
   xadrez: {
     chaveUrl: 'pombal1-xadrez-url-csv',
+    urlPredefinido: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vShMnTNsg1sKLuab5Uw3NeTfl5A2k7dpNVGIrI9Qtdph05-4sJ-HXjmgFQSu15JPs_jd_L3pPmvX2xy/pub' + '?output=csv',
     textos: { folha: 'Pombal - Xadrez', pombal: 'POMBAL 1', zona: 'ZONA DO XADREZ',
       titulo: 'MOVIMENTO NO XADREZ', camara: 'CÂMARA DO XADREZ', separador: 'Pombal 1 · Movimento no xadrez' }
   },
   meio: {
     chaveUrl: 'pombal2-meio-url-csv',
+    urlPredefinido: '',
     textos: { folha: 'Pombal - Meio', pombal: 'POMBAL 2', zona: 'POMBAL DO MEIO',
       titulo: 'MOVIMENTO NO POMBAL DO MEIO', camara: 'CÂMARA DO POMBAL DO MEIO', separador: 'Pombal 2 · Movimento no pombal do meio' }
   }
@@ -261,7 +263,7 @@ const estado = { blocos: [], fundo: null, dia: null, modo: MODO.DIA, hora: null,
 
 // ── Leitura da folha ─────────────────────────────────────────
 function lerUrlGuardado() {
-  try { return localStorage.getItem(CHAVE_URL_FOLHA) || ''; } catch { return ''; }
+  try { return localStorage.getItem(CHAVE_URL_FOLHA) || ZONA.urlPredefinido; } catch { return ZONA.urlPredefinido; }
 }
 
 function guardarUrl(url) {
