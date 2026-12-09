@@ -26,7 +26,9 @@ from pathlib import Path
 
 PASTA = Path(__file__).resolve().parent
 FICHEIRO_CONFIG = PASTA / "config.json"           # do programa da alimentação (URL e chave)
-PASTA_BATERIA = Path("/sys/class/power_supply/battery")
+COMANDO_BATERIA = ("termux-battery-status",)     # precisa da app Termux:API e do pacote termux-api
+TEMPO_LIMITE_BATERIA_SEGUNDOS = 15
+TOMADA_DESLIGADA = "UNPLUGGED"
 
 SEGUNDOS_ENTRE_VERIFICACOES = 60
 VERIFICACOES_ENTRE_SINAIS = 10                     # sinal de vida de 10 em 10 minutos
@@ -89,11 +91,15 @@ def contar_pendentes(nome_ficheiro: str) -> int:
 
 def ler_bateria() -> dict[str, object]:
     try:
-        nivel = int((PASTA_BATERIA / "capacity").read_text().strip())
-        estado = (PASTA_BATERIA / "status").read_text().strip()
-    except (OSError, ValueError):
-        return {}                                  # alguns Android não deixam ler a bateria
-    return {"bateria": nivel, "a_carregar": estado in ("Charging", "Full")}
+        resultado = subprocess.run(COMANDO_BATERIA, capture_output=True, text=True,
+                                   timeout=TEMPO_LIMITE_BATERIA_SEGUNDOS, check=True)
+        dados = json.loads(resultado.stdout)
+        nivel = int(dados["percentage"])
+        tomada = str(dados["plugged"])
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError, KeyError, TypeError, ValueError) as erro:
+        registo.warning("Não consegui ler a bateria: %s", erro)
+        return {}
+    return {"bateria": nivel, "a_carregar": tomada != TOMADA_DESLIGADA}
 
 
 def carregar_ligacao_script() -> tuple[str, str]:
