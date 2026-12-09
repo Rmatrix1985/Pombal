@@ -54,6 +54,7 @@ MINUTOS_POR_BLOCO = 60
 MINUTOS_POR_BLOCO_TESTE = 2
 PAUSA_DEPOIS_DE_ERRO_SEGUNDOS = 30
 TEMPO_LIMITE_PEDIDO_SEGUNDOS = 30
+TEMPO_LIMITE_RTSP_MICROSSEGUNDOS = 15_000_000   # se a câmara ficar 15 s sem enviar nada, o ffmpeg desiste e volta a ligar
 CARACTERES_ERRO_FFMPEG = 300
 
 PORTA_RTSP = 554
@@ -302,7 +303,8 @@ def fechar_bloco(estado: Estado) -> None:
 # ── Câmara (ffmpeg) ──────────────────────────────────────────
 def comando_ffmpeg(url_rtsp: str) -> list[str]:
     filtro = f"fps={QUADROS_POR_SEGUNDO},scale={LARGURA}:{ALTURA},format=gray"
-    return ["ffmpeg", "-nostdin", "-loglevel", "error", "-rtsp_transport", "tcp", "-i", url_rtsp,
+    return ["ffmpeg", "-nostdin", "-loglevel", "error", "-rtsp_transport", "tcp",
+            "-timeout", str(TEMPO_LIMITE_RTSP_MICROSSEGUNDOS), "-i", url_rtsp,
             "-an", "-vf", filtro, "-f", "rawvideo", "-pix_fmt", "gray", "-"]
 
 
