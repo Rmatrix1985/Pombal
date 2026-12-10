@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import socket
 import subprocess
 import time
 import urllib.error
@@ -34,6 +35,17 @@ SEGUNDOS_ENTRE_VERIFICACOES = 60
 VERIFICACOES_ENTRE_SINAIS = 10                     # sinal de vida de 10 em 10 minutos
 TEMPO_LIMITE_PEDIDO_SEGUNDOS = 20
 EVENTO_SINAL = "sinal"
+
+# Câmaras na rede local: se nenhuma responder durante uns minutos, o telemóvel ficou numa
+# banda/antena do Wi-Fi que não as vê (aconteceu a 09/12). Desligar e ligar o Wi-Fi resolve.
+FICHEIROS_CONFIG_CAMARAS = {"xadrez": "config-xadrez.json", "meio": "config-meio.json"}
+PORTA_RTSP = 554
+TEMPO_LIMITE_CAMARA_SEGUNDOS = 3
+VERIFICACOES_SEM_CAMARAS_PARA_RELIGAR = 5          # 5 minutos sem ver nenhuma câmara
+VERIFICACOES_MINIMAS_ENTRE_RELIGACOES = 30         # no máximo uma vez a cada 30 minutos
+SEGUNDOS_WIFI_DESLIGADO = 8
+COMANDO_WIFI = "termux-wifi-enable"
+TEMPO_LIMITE_WIFI_SEGUNDOS = 15
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 registo = logging.getLogger("vigia")
@@ -102,6 +114,49 @@ def ler_bateria() -> dict[str, object]:
     return {"bateria": nivel, "a_carregar": tomada != TOMADA_DESLIGADA}
 
 
+def ler_ips_camaras() -> dict[str, str]:
+    ips: dict[str, str] = {}
+    for nome, ficheiro in FICHEIROS_CONFIG_CAMARAS.items():
+        try:
+            ips[nome] = str(json.loads((PASTA / ficheiro).read_text(encoding="utf-8"))["ip_camara"])
+        except (FileNotFoundError, json.JSONDecodeError, KeyError) as erro:
+            registo.warning("Sem IP da câmara %s em %s: %s", nome, ficheiro, erro)
+    return ips
+
+
+def camara_visivel(ip: str) -> bool:
+    try:
+        with socket.create_connection((ip, PORTA_RTSP), timeout=TEMPO_LIMITE_CAMARA_SEGUNDOS):
+            return True
+    except OSError:
+        return False
+
+
+def ver_camaras(ips: dict[str, str]) -> dict[str, bool]:
+    return {nome: camara_visivel(ip) for nome, ip in ips.items()}
+
+
+def mudar_wifi(ligado: bool) -> None:
+    estado = "true" if ligado else "false"
+    try:
+        subprocess.run([COMANDO_WIFI, estado], capture_output=True, timeout=TEMPO_LIMITE_WIFI_SEGUNDOS, check=False)
+    except (OSError, subprocess.SubprocessError) as erro:
+        registo.warning("Não consegui pôr o Wi-Fi em %s: %s", estado, erro)
+
+
+def religar_wifi() -> None:
+    registo.warning("Há %d minutos que não vejo nenhuma câmara; vou desligar e ligar o Wi-Fi.",
+                    VERIFICACOES_SEM_CAMARAS_PARA_RELIGAR)
+    mudar_wifi(False)
+    time.sleep(SEGUNDOS_WIFI_DESLIGADO)
+    mudar_wifi(True)                                # termina sempre com o Wi-Fi ligado
+
+
+def deve_religar_wifi(verificacoes_sem_camaras: int, verificacoes_desde_religacao: int) -> bool:
+    return (verificacoes_sem_camaras >= VERIFICACOES_SEM_CAMARAS_PARA_RELIGAR
+            and verificacoes_desde_religacao >= VERIFICACOES_MINIMAS_ENTRE_RELIGACOES)
+
+
 def carregar_ligacao_script() -> tuple[str, str]:
     try:
         dados = json.loads(FICHEIRO_CONFIG.read_text(encoding="utf-8"))
@@ -110,9 +165,10 @@ def carregar_ligacao_script() -> tuple[str, str]:
         raise SystemExit(f"Não consegui ler o URL e a chave de {FICHEIRO_CONFIG.name}: {erro}") from erro
 
 
-def montar_sinal(reinicios: dict[str, int]) -> dict[str, object]:
+def montar_sinal(reinicios: dict[str, int], camaras: dict[str, bool]) -> dict[str, object]:
     return {
         "evento": EVENTO_SINAL,
+        "camaras": dict(camaras),
         "programas": {p.nome: esta_a_correr(p.padrao) for p in PROGRAMAS},
         "reinicios": dict(reinicios),
         "pendentes": {p.nome: contar_pendentes(p.ficheiro_pendentes) for p in PROGRAMAS},
@@ -143,13 +199,22 @@ def verificar_programas(reinicios: dict[str, int]) -> dict[str, int]:
 
 def vigiar() -> None:
     url_script, chave = carregar_ligacao_script()
+    ips_camaras = ler_ips_camaras()
     reinicios: dict[str, int] = {}
     verificacao = 0
+    sem_camaras = 0
+    desde_religacao = VERIFICACOES_MINIMAS_ENTRE_RELIGACOES
     registo.info("Vigilante ligado: confirmo os programas a cada %d s.", SEGUNDOS_ENTRE_VERIFICACOES)
     while True:
         reinicios = verificar_programas(reinicios)
+        camaras = ver_camaras(ips_camaras)
+        sem_camaras = 0 if not camaras or any(camaras.values()) else sem_camaras + 1
+        desde_religacao += 1
+        if deve_religar_wifi(sem_camaras, desde_religacao):
+            religar_wifi()
+            sem_camaras, desde_religacao = 0, 0
         if verificacao % VERIFICACOES_ENTRE_SINAIS == 0:
-            enviar_sinal(url_script, chave, montar_sinal(reinicios))
+            enviar_sinal(url_script, chave, montar_sinal(reinicios, camaras))
         verificacao += 1
         time.sleep(SEGUNDOS_ENTRE_VERIFICACOES)
 
