@@ -131,6 +131,10 @@ const ZONAS = [
 const PAGINA_DO_DIA = 'pombal1-xadrez.html';
 const COLUNA = { DIA: 0, HORA: 1, ATIVIDADE: 2, IMAGENS: 3 };
 const HORAS_POR_DIA = 24;
+// Até 17/12 a câmara do meio às vezes mandava cada imagem repetida (até ~76 000 por hora em vez de 7200).
+// As cópias contavam como «sem movimento» e baixavam a média; aqui desfaz-se esse efeito nos blocos antigos.
+const IMAGENS_ESPERADAS_POR_BLOCO = 2 * 60 * 60;   // 2 imagens por segundo durante 1 hora
+const TOLERANCIA_IMAGENS = 1.1;
 const DIAS_NA_SEMANA = 7;
 const DIAS_PARA_O_NORMAL = 28;
 const MINIMO_DIAS_PARA_O_NORMAL = 3;
@@ -192,7 +196,8 @@ function converterEmBloco(linha) {
   const atividade = lerNumero(linha[COLUNA.ATIVIDADE]);
   const imagens = lerNumero(linha[COLUNA.IMAGENS]);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !Number.isInteger(hora) || atividade === null || !imagens) return null;
-  return { dia, hora, atividade, imagens };
+  if (imagens <= IMAGENS_ESPERADAS_POR_BLOCO * TOLERANCIA_IMAGENS) return { dia, hora, atividade, imagens };
+  return { dia, hora, atividade: atividade * imagens / IMAGENS_ESPERADAS_POR_BLOCO, imagens: IMAGENS_ESPERADAS_POR_BLOCO };
 }
 
 async function carregarZona(zona) {

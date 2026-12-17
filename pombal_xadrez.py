@@ -333,6 +333,8 @@ def processar_quadros(config: Configuracao, quadros: Iterator[bytes], estado: Es
             fechar_bloco(estado)
             estado.bloco = Bloco(inicio_atual)
             enviar_pendentes(config, estado)
+        if atual == anterior:
+            continue   # cópia feita pelo ffmpeg quando a câmara falha o ritmo; contava como «sem movimento»
         if anterior is not None:
             acumular(estado.bloco, atual, anterior)
         anterior = atual

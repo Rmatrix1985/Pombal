@@ -23,6 +23,10 @@ const RESUMO_NOMES_ZONAS = { xadrez: 'Xadrez (pombal 1)', meio: 'Pombal do meio 
 const RESUMO_ESTADO = { CALMO: '🟢 Calmo', NORMAL: '⚪ Normal', AGITADO: '🔴 Agitado',
   INCOMPLETO: '⚠️ Incompleto', SEM_DADOS: '— Sem dados', A_APRENDER: 'A aprender' };
 const RESUMO_COLUNAS_LIDAS = 4;                  // Dia, Hora, Atividade, Imagens
+// Até 17/12 a câmara do meio às vezes mandava cada imagem repetida (até ~76 000 por hora em vez de 7200).
+// As cópias contavam como «sem movimento»; aqui desfaz-se esse efeito nos blocos antigos.
+const RESUMO_IMAGENS_ESPERADAS = 2 * 60 * 60;
+const RESUMO_TOLERANCIA_IMAGENS = 1.1;
 
 // ── Datas (texto «aaaa-mm-dd», sempre na hora de Lisboa) ──────────
 function resumoHoje_() {
@@ -53,7 +57,13 @@ function resumoLerBlocos_(nomeZona) {
       imagens: Number(imagens)
     }))
     .filter(bloco => /^\d{4}-\d{2}-\d{2}$/.test(bloco.dia) && Number.isInteger(bloco.hora)
-      && Number.isFinite(bloco.atividade) && bloco.imagens > 0);
+      && Number.isFinite(bloco.atividade) && bloco.imagens > 0)
+    .map(resumoCorrigirCopias_);
+}
+
+function resumoCorrigirCopias_(bloco) {
+  if (bloco.imagens <= RESUMO_IMAGENS_ESPERADAS * RESUMO_TOLERANCIA_IMAGENS) return bloco;
+  return { ...bloco, atividade: bloco.atividade * bloco.imagens / RESUMO_IMAGENS_ESPERADAS, imagens: RESUMO_IMAGENS_ESPERADAS };
 }
 
 function resumoMediaPonderada_(blocos) {
