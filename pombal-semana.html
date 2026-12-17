@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A1428">
+<title>Pombal · Semana</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕊️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --fundo: #0A1428;
+    --cartao: #11203C;
+    --cartao-realce: #152849;
+    --contorno: #1F3459;
+    --texto: #F2F6FC;
+    --texto-suave: #8FB0D9;
+    --azul: #3D8BFF;
+    --calmo: #2BB673;
+    --agitado: #E5484D;
+    --aviso: #FFC861;
+    --neutro: #24406B;
+    --raio-grande: 18px;
+    --raio-pequeno: 12px;
+    --letra-titulos: 'Rajdhani', 'Arial Narrow', 'Segoe UI', sans-serif;
+    --letra-texto: 'IBM Plex Sans', 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--fundo); color: var(--texto); font-family: var(--letra-texto); }
+  body { min-height: 100dvh; display: flex; flex-direction: column; gap: 14px;
+    padding: max(14px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h1 { font-family: var(--letra-titulos); font-weight: 700; font-size: clamp(24px, 3.4vw, 40px); letter-spacing: .08em; margin: 0; flex: 1; }
+  h1 small { display: block; font-size: .5em; font-weight: 600; color: var(--texto-suave); letter-spacing: .12em; }
+  .navegar { display: flex; gap: 8px; }
+  .navegar button { background: var(--cartao); border: 1px solid var(--contorno); border-radius: var(--raio-pequeno);
+    min-width: 48px; height: 48px; font-size: 20px; }
+  .navegar button:disabled { opacity: .35; cursor: default; }
+
+  .destaques { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .destaque { background: var(--cartao); border: 1px solid var(--contorno); border-radius: var(--raio-grande); padding: 14px 16px;
+    border-left: 6px solid var(--cor, var(--azul)); }
+  .destaque .rotulo { font-size: 13px; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .08em; }
+  .destaque .valor { font-family: var(--letra-titulos); font-weight: 700; font-size: clamp(20px, 2.4vw, 30px); margin-top: 4px; line-height: 1.1; }
+  .destaque .detalhe { font-size: 13px; color: var(--texto-suave); margin-top: 4px; }
+
+  main { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; min-height: 0; }
+  .zona { background: var(--cartao); border: 1px solid var(--contorno); border-radius: var(--raio-grande);
+    padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .zona h2 { font-family: var(--letra-titulos); font-weight: 700; font-size: clamp(18px, 2vw, 26px); letter-spacing: .1em; margin: 0; }
+  .zona h2 span { color: var(--texto-suave); font-weight: 600; font-size: .7em; margin-left: 8px; }
+
+  .dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; padding-top: 6px; }
+  .dia { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; padding: 12px 4px 10px;
+    border-radius: var(--raio-pequeno); border: 1px solid var(--contorno); background: var(--cartao-realce); min-width: 0;
+    position: relative; text-decoration: none; color: inherit; min-height: 150px; }
+  .dia.calmo { background: linear-gradient(180deg, rgba(43,182,115,.32), rgba(43,182,115,.08)); border-color: var(--calmo); }
+  .dia.agitado { background: linear-gradient(180deg, rgba(229,72,77,.38), rgba(229,72,77,.08)); border-color: var(--agitado); }
+  .dia.incompleto { background: repeating-linear-gradient(135deg, var(--cartao-realce) 0 8px, var(--cartao) 8px 16px); opacity: .8; }
+  .dia.em-curso { border-style: dashed; border-color: var(--azul); }
+  .dia .nome { font-family: var(--letra-titulos); font-weight: 700; font-size: clamp(15px, 1.7vw, 22px); text-transform: uppercase; }
+  .dia .data { font-size: 12px; color: var(--texto-suave); }
+  .dia .icone { font-size: clamp(26px, 3.2vw, 44px); line-height: 1; }
+  .dia .estado { font-family: var(--letra-titulos); font-weight: 700; font-size: clamp(12px, 1.3vw, 17px); text-align: center; }
+  .dia .percentagem { font-size: 12px; color: var(--texto-suave); }
+  .dia .lua { position: absolute; top: -9px; right: -6px; font-size: 15px; width: 26px; height: 26px; display: grid; place-items: center;
+    border-radius: 50%; background: var(--fundo); border: 1px solid var(--agitado); }
+  .barra { width: 70%; height: 6px; border-radius: 3px; background: var(--contorno); overflow: hidden; }
+  .barra i { display: block; height: 100%; border-radius: 3px; background: var(--cor, var(--azul)); }
+
+  .calor { flex: 1; display: grid; grid-template-columns: 44px repeat(24, minmax(0, 1fr)); grid-auto-rows: minmax(16px, 1fr); gap: 2px; min-height: 180px; }
+  .calor .eixo { font-size: 11px; color: var(--texto-suave); display: flex; align-items: center; }
+  .calor .eixo.horas { justify-content: center; }
+  .calor .celula { border-radius: 3px; }
+  .calor .celula.vazia { background: repeating-linear-gradient(135deg, transparent 0 3px, rgba(143,176,217,.12) 3px 5px); }
+  .calor .celula.noite { box-shadow: inset 0 -3px 0 rgba(0,0,0,.35); }
+
+  .legenda { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--texto-suave); flex-wrap: wrap; }
+  .legenda .escala { width: 140px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--calmo), var(--neutro), var(--agitado)); }
+  footer { font-size: 12px; color: var(--texto-suave); text-align: center; }
+  .aviso-erro { color: var(--aviso); }
+
+  @media (max-width: 1100px) {
+    main { grid-template-columns: 1fr; }
+    .destaques { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 520px) {
+    body { padding-left: 10px; padding-right: 10px; }
+    .zona { padding: 12px 8px; }
+    .dias { gap: 4px; }
+    .dia { min-height: 128px; padding: 10px 2px 8px; }
+    .dia .percentagem { font-size: 10px; }
+    .calor { grid-template-columns: 30px repeat(24, minmax(0, 1fr)); gap: 1px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🕊️ SEMANA NO POMBAL<small id="periodo">a carregar…</small></h1>
+  <div class="navegar">
+    <button type="button" id="semana-anterior" aria-label="Semana anterior">◀</button>
+    <button type="button" id="semana-seguinte" aria-label="Semana seguinte">▶</button>
+    <button type="button" id="ecra-inteiro" aria-label="Ecrã inteiro">⛶</button>
+  </div>
+</header>
+
+<section class="destaques" id="destaques" aria-label="Destaques da semana"></section>
+
+<main id="zonas"></main>
+
+<div class="legenda">
+  <span>Hora a hora, comparado com o normal dessa hora:</span>
+  <span>calmo</span><span class="escala"></span><span>agitado</span>
+  <span>· 🌙 noite (22h–6h) mexida · riscado = câmara sem dados</span>
+</div>
+<footer id="rodape">Toca num dia para ver o mapa desse dia.</footer>
+
+<script>
+'use strict';
+// ── Configuração ─────────────────────────────────────────────
+const ZONAS = [
+  { id: 'xadrez', nome: 'POMBAL 1', detalhe: 'Xadrez',
+    url: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vShMnTNsg1sKLuab5Uw3NeTfl5A2k7dpNVGIrI9Qtdph05-4sJ-HXjmgFQSu15JPs_jd_L3pPmvX2xy/pub?output=csv' },
+  { id: 'meio', nome: 'POMBAL 2', detalhe: 'Pombal do meio',
+    url: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQLh7TCa7-4_qltYNvNx79dIhGLW6UIK5b5WLOc1MX7QA0AK_m0AdUdpx2qEqVF-crroXnsbylG9V5Y/pub?output=csv' }
+];
+const PAGINA_DO_DIA = 'pombal1-xadrez.html';
+const COLUNA = { DIA: 0, HORA: 1, ATIVIDADE: 2, IMAGENS: 3 };
+const HORAS_POR_DIA = 24;
+const DIAS_NA_SEMANA = 7;
+const DIAS_PARA_O_NORMAL = 28;
+const MINIMO_DIAS_PARA_O_NORMAL = 3;
+const HORAS_PARA_DIA_COMPLETO = 20;
+const HORAS_PARA_NOITE_COMPLETA = 6;
+const HORA_INICIO_NOITE = 22;
+const HORA_FIM_NOITE = 6;
+const RAZAO_DIA_AGITADO = 1.25;
+const RAZAO_DIA_CALMO = 0.75;
+const RAZAO_NOITE_AGITADA = 1.5;
+const RAZAO_BARRA_CHEIA = 2;            // a barra enche ao dobro do normal; o normal fica a meio
+const OITAVAS_NA_ESCALA = 1;          // a cor satura ao dobro (vermelho) ou a metade (verde) do normal
+const INTERVALO_ROTULOS_HORAS = 6;
+const INTERVALO_ATUALIZACAO_MS = 5 * 60 * 1000;
+const PERCENTAGEM = 100;
+const NOMES_DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const COR = { calmo: [43, 182, 115], neutro: [36, 64, 107], agitado: [229, 72, 77] };
+const ESTADO = {
+  CALMO: { texto: 'Calmo', classe: 'calmo', icone: '🟢', cor: 'var(--calmo)' },
+  NORMAL: { texto: 'Normal', classe: 'normal', icone: '⚪', cor: 'var(--azul)' },
+  AGITADO: { texto: 'Agitado', classe: 'agitado', icone: '🔴', cor: 'var(--agitado)' },
+  EM_CURSO: { texto: 'Em curso', classe: 'em-curso', icone: '⏳', cor: 'var(--azul)' },
+  INCOMPLETO: { texto: 'Câmara falhou', classe: 'incompleto', icone: '⚠️', cor: 'var(--aviso)' },
+  SEM_DADOS: { texto: 'Sem dados', classe: 'incompleto', icone: '—', cor: 'var(--contorno)' },
+  A_APRENDER: { texto: 'A aprender', classe: 'normal', icone: '📘', cor: 'var(--azul)' }
+};
+
+const estado = { blocosPorZona: {}, semanasAtras: 0, erro: null };
+
+// ── Leitura das folhas ───────────────────────────────────────
+function analisarCsv(texto) {
+  const linhas = [];
+  let linha = [], campo = '', dentroDeAspas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const caracter = texto[i];
+    if (dentroDeAspas) {
+      if (caracter === '"' && texto[i + 1] === '"') { campo += '"'; i++; }
+      else if (caracter === '"') dentroDeAspas = false;
+      else campo += caracter;
+      continue;
+    }
+    if (caracter === '"') dentroDeAspas = true;
+    else if (caracter === ',') { linha.push(campo); campo = ''; }
+    else if (caracter === '\n') { linha.push(campo); linhas.push(linha); linha = []; campo = ''; }
+    else if (caracter !== '\r') campo += caracter;
+  }
+  if (campo !== '' || linha.length) { linha.push(campo); linhas.push(linha); }
+  return linhas;
+}
+
+function lerNumero(texto) {
+  const numero = Number(String(texto || '').trim().replace(',', '.'));
+  return Number.isFinite(numero) ? numero : null;
+}
+
+function converterEmBloco(linha) {
+  const dia = (linha[COLUNA.DIA] || '').trim();
+  const hora = Number(((linha[COLUNA.HORA] || '').match(/^\s*(\d{1,2}):/) || [])[1]);
+  const atividade = lerNumero(linha[COLUNA.ATIVIDADE]);
+  const imagens = lerNumero(linha[COLUNA.IMAGENS]);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !Number.isInteger(hora) || atividade === null || !imagens) return null;
+  return { dia, hora, atividade, imagens };
+}
+
+async function carregarZona(zona) {
+  const resposta = await fetch(zona.url, { cache: 'no-store' });
+  if (!resposta.ok) throw new Error(`a folha ${zona.detalhe} respondeu com o código ${resposta.status}`);
+  return analisarCsv(await resposta.text()).map(converterEmBloco).filter(Boolean);
+}
+
+// ── Datas ────────────────────────────────────────────────────
+function diaLocal(data) {
+  const doisDigitos = numero => String(numero).padStart(2, '0');
+  return `${data.getFullYear()}-${doisDigitos(data.getMonth() + 1)}-${doisDigitos(data.getDate())}`;
+}
+
+function diaAnterior(dia, dias = 1) {
+  const [ano, mes, diaDoMes] = dia.split('-').map(Number);
+  return diaLocal(new Date(ano, mes - 1, diaDoMes - dias));
+}
+
+function nomeDaSemana(dia) {
+  const [ano, mes, diaDoMes] = dia.split('-').map(Number);
+  return NOMES_DIAS[new Date(ano, mes - 1, diaDoMes).getDay()];
+}
+
+function diaCurto(dia) {
+  const [, mes, diaDoMes] = dia.split('-');
+  return `${diaDoMes}/${mes}`;
+}
+
+function diasDaJanela(ultimoDia) {
+  return Array.from({ length: DIAS_NA_SEMANA }, (_, indice) => diaAnterior(ultimoDia, DIAS_NA_SEMANA - 1 - indice));
+}
+
+// ── Contas ───────────────────────────────────────────────────
+function mediaPonderada(blocos) {
+  const imagens = blocos.reduce((soma, bloco) => soma + bloco.imagens, 0);
+  return imagens ? blocos.reduce((soma, bloco) => soma + bloco.atividade * bloco.imagens, 0) / imagens : null;
+}
+
+function mediana(valores) {
+  const ordenados = [...valores].sort((a, b) => a - b);
+  const meio = Math.floor(ordenados.length / 2);
+  return ordenados.length % 2 ? ordenados[meio] : (ordenados[meio - 1] + ordenados[meio]) / 2;
+}
+
+function indexarPorDia(blocos) {
+  const porDia = new Map();
+  blocos.forEach(bloco => {
+    if (!porDia.has(bloco.dia)) porDia.set(bloco.dia, []);
+    porDia.get(bloco.dia).push(bloco);
+  });
+  return porDia;
+}
+
+function horasDistintas(blocos) {
+  return new Set(blocos.map(bloco => `${bloco.dia} ${bloco.hora}`)).size;
+}
+
+function blocosDaNoite(porDia, dia) {
+  const vespera = (porDia.get(diaAnterior(dia)) || []).filter(bloco => bloco.hora >= HORA_INICIO_NOITE);
+  const madrugada = (porDia.get(dia) || []).filter(bloco => bloco.hora < HORA_FIM_NOITE);
+  return [...vespera, ...madrugada];
+}
+
+// O normal são as últimas 4 semanas até ao fim da janela (sem o dia de hoje, que ainda não acabou)
+function diasParaONormal(porDia, ultimoDia, hoje) {
+  return Array.from({ length: DIAS_PARA_O_NORMAL }, (_, indice) => diaAnterior(ultimoDia, indice))
+    .filter(dia => dia !== hoje && horasDistintas(porDia.get(dia) || []) >= HORAS_PARA_DIA_COMPLETO);
+}
+
+function normalDe(valores) {
+  const validos = valores.filter(valor => valor !== null);
+  return validos.length >= MINIMO_DIAS_PARA_O_NORMAL ? mediana(validos) : null;
+}
+
+function normais(porDia, ultimoDia, hoje) {
+  const dias = diasParaONormal(porDia, ultimoDia, hoje);
+  const dia = normalDe(dias.map(d => mediaPonderada(porDia.get(d))));
+  const noite = normalDe(dias.map(d => blocosDaNoite(porDia, d))
+    .filter(blocos => horasDistintas(blocos) >= HORAS_PARA_NOITE_COMPLETA).map(mediaPonderada));
+  const porHora = Array.from({ length: HORAS_POR_DIA }, (_, hora) =>
+    normalDe(dias.map(d => mediaPonderada(porDia.get(d).filter(bloco => bloco.hora === hora)))));
+  return { dia, noite, porHora };
+}
+
+function classificarDia(porDia, dia, hoje, normal) {
+  const blocos = porDia.get(dia) || [];
+  const atividade = mediaPonderada(blocos);
+  const base = { dia, razao: null };
+  if (atividade === null) return { ...base, estado: ESTADO.SEM_DADOS };
+  if (dia === hoje) return { ...base, estado: ESTADO.EM_CURSO };   // um dia a meio não se compara com dias inteiros
+  if (horasDistintas(blocos) < HORAS_PARA_DIA_COMPLETO) return { ...base, estado: ESTADO.INCOMPLETO };
+  if (!normal) return { ...base, estado: ESTADO.A_APRENDER };
+  const razao = atividade / normal;
+  if (razao >= RAZAO_DIA_AGITADO) return { ...base, estado: ESTADO.AGITADO, razao };
+  if (razao <= RAZAO_DIA_CALMO) return { ...base, estado: ESTADO.CALMO, razao };
+  return { ...base, estado: ESTADO.NORMAL, razao };
+}
+
+function noiteMexida(porDia, dia, normalNoite) {
+  const blocos = blocosDaNoite(porDia, dia);
+  if (!normalNoite || horasDistintas(blocos) < HORAS_PARA_NOITE_COMPLETA) return false;
+  return mediaPonderada(blocos) / normalNoite >= RAZAO_NOITE_AGITADA;
+}
+
+function analisarZona(blocos, dias, hoje) {
+  const porDia = indexarPorDia(blocos);
+  const normal = normais(porDia, dias[dias.length - 1], hoje);
+  const porDiaClassificado = dias.map(dia => ({
+    ...classificarDia(porDia, dia, hoje, normal.dia),
+    noiteMexida: noiteMexida(porDia, dia, normal.noite),
+    horas: Array.from({ length: HORAS_POR_DIA }, (_, hora) => {
+      const atividade = mediaPonderada((porDia.get(dia) || []).filter(bloco => bloco.hora === hora));
+      return atividade === null || !normal.porHora[hora] ? { atividade } : { atividade, razao: atividade / normal.porHora[hora] };
+    })
+  }));
+  return { dias: porDiaClassificado };
+}
+
+// ── Desenho ──────────────────────────────────────────────────
+function misturar(a, b, peso) {
+  return a.map((valor, indice) => Math.round(valor + (b[indice] - valor) * peso));
+}
+
+function corDaRazao(razao) {
+  const posicao = Math.max(-1, Math.min(1, Math.log2(razao) / OITAVAS_NA_ESCALA));
+  const rgb = posicao < 0 ? misturar(COR.neutro, COR.calmo, -posicao) : misturar(COR.neutro, COR.agitado, posicao);
+  return `rgb(${rgb.join(',')})`;
+}
+
+function textoDaRazao(razao) {
+  if (razao === null) return '';
+  const diferenca = Math.round((razao - 1) * PERCENTAGEM);
+  return `${diferenca > 0 ? '+' : ''}${diferenca} % do normal`;
+}
+
+function elemento(etiqueta, classe, texto) {
+  const novo = document.createElement(etiqueta);
+  if (classe) novo.className = classe;
+  if (texto !== undefined) novo.textContent = texto;
+  return novo;
+}
+
+function criarDia(zona, item) {
+  const ligacao = elemento('a', `dia ${item.estado.classe}`);
+  ligacao.href = `${PAGINA_DO_DIA}?zona=${zona.id}&dia=${item.dia}`;
+  ligacao.setAttribute('aria-label', `${nomeDaSemana(item.dia)} ${diaCurto(item.dia)}: ${item.estado.texto}`);
+  ligacao.append(elemento('span', 'nome', nomeDaSemana(item.dia)), elemento('span', 'data', diaCurto(item.dia)),
+    elemento('span', 'icone', item.estado.icone), elemento('span', 'estado', item.estado.texto));
+  if (item.razao !== null) {
+    const barra = elemento('span', 'barra');
+    const enchimento = elemento('i');
+    enchimento.style.width = `${Math.min(PERCENTAGEM, (item.razao / RAZAO_BARRA_CHEIA) * PERCENTAGEM)}%`;
+    barra.style.setProperty('--cor', item.estado.cor);
+    barra.append(enchimento);
+    ligacao.append(barra, elemento('span', 'percentagem', textoDaRazao(item.razao).replace(' do normal', '')));
+  }
+  if (item.noiteMexida) {
+    const lua = elemento('span', 'lua', '🌙');
+    lua.title = 'Noite com movimento fora do normal';
+    ligacao.append(lua);
+  }
+  return ligacao;
+}
+
+function criarMapaDeCalor(analise) {
+  const grelha = elemento('div', 'calor');
+  grelha.setAttribute('role', 'img');
+  grelha.setAttribute('aria-label', 'Movimento hora a hora em cada dia');
+  grelha.append(elemento('span', 'eixo'));
+  for (let hora = 0; hora < HORAS_POR_DIA; hora++) {
+    grelha.append(elemento('span', 'eixo horas', hora % INTERVALO_ROTULOS_HORAS === 0 ? `${hora}h` : ''));
+  }
+  analise.dias.forEach(item => {
+    grelha.append(elemento('span', 'eixo', nomeDaSemana(item.dia)));
+    item.horas.forEach((hora, indice) => {
+      const ehNoite = indice >= HORA_INICIO_NOITE || indice < HORA_FIM_NOITE;
+      const celula = elemento('span', `celula${ehNoite ? ' noite' : ''}`);
+      if (hora.atividade === null) celula.classList.add('vazia');
+      else celula.style.background = hora.razao ? corDaRazao(hora.razao) : `rgb(${COR.neutro.join(',')})`;
+      celula.title = hora.atividade === null ? `${indice}h: sem dados`
+        : `${indice}h: ${hora.atividade.toLocaleString('pt-PT', { maximumFractionDigits: 2 })} % ${textoDaRazao(hora.razao ?? null)}`;
+      grelha.append(celula);
+    });
+  });
+  return grelha;
+}
+
+function criarZona(zona, analise) {
+  const cartao = elemento('section', 'zona');
+  const titulo = elemento('h2', '', zona.nome);
+  titulo.append(elemento('span', '', zona.detalhe));
+  const dias = elemento('div', 'dias');
+  analise.dias.forEach(item => dias.append(criarDia(zona, item)));
+  cartao.append(titulo, dias, criarMapaDeCalor(analise));
+  return cartao;
+}
+
+function criarDestaque(rotulo, valor, detalhe, cor) {
+  const cartao = elemento('div', 'destaque');
+  cartao.style.setProperty('--cor', cor);
+  cartao.append(elemento('div', 'rotulo', rotulo), elemento('div', 'valor', valor), elemento('div', 'detalhe', detalhe));
+  return cartao;
+}
+
+function listaDeDias(itens) {
+  return itens.map(({ zona, item }) => `${nomeDaSemana(item.dia)} ${diaCurto(item.dia)} (${zona.detalhe})`);
+}
+
+function mostrarDestaques(analises) {
+  const todos = analises.flatMap(({ zona, analise }) => analise.dias.map(item => ({ zona, item })));
+  const comparados = todos.filter(({ item }) => item.razao !== null && item.estado !== ESTADO.EM_CURSO);
+  const maisAgitado = comparados.reduce((a, b) => (!a || b.item.razao > a.item.razao ? b : a), null);
+  const maisCalmo = comparados.reduce((a, b) => (!a || b.item.razao < a.item.razao ? b : a), null);
+  const noites = todos.filter(({ item }) => item.noiteMexida);
+  const falhas = todos.filter(({ item }) => item.estado === ESTADO.INCOMPLETO || item.estado === ESTADO.SEM_DADOS);
+  const formatar = alvo => alvo ? `${nomeDaSemana(alvo.item.dia)} ${diaCurto(alvo.item.dia)}` : '—';
+  document.getElementById('destaques').replaceChildren(
+    criarDestaque('🔴 Dia mais agitado', formatar(maisAgitado),
+      maisAgitado ? `${maisAgitado.zona.detalhe} · ${textoDaRazao(maisAgitado.item.razao)}` : 'ainda sem dias completos', 'var(--agitado)'),
+    criarDestaque('🟢 Dia mais calmo', formatar(maisCalmo),
+      maisCalmo ? `${maisCalmo.zona.detalhe} · ${textoDaRazao(maisCalmo.item.razao)}` : 'ainda sem dias completos', 'var(--calmo)'),
+    criarDestaque('🌙 Noites mexidas', noites.length ? String(noites.length) : 'Nenhuma',
+      noites.length ? listaDeDias(noites).join(', ') : 'noites tranquilas', noites.length ? 'var(--agitado)' : 'var(--calmo)'),
+    criarDestaque('⚠️ Falhas da câmara', falhas.length ? String(falhas.length) : 'Nenhuma',
+      falhas.length ? listaDeDias(falhas).join(', ') : 'tudo registado', falhas.length ? 'var(--aviso)' : 'var(--calmo)')
+  );
+}
+
+function mostrarTudo() {
+  const hoje = diaLocal(new Date());
+  const ultimoDia = diaAnterior(hoje, estado.semanasAtras * DIAS_NA_SEMANA);
+  const dias = diasDaJanela(ultimoDia);
+  document.getElementById('periodo').textContent =
+    `${nomeDaSemana(dias[0])} ${diaCurto(dias[0])} a ${nomeDaSemana(ultimoDia)} ${diaCurto(ultimoDia)}`;
+  document.getElementById('semana-seguinte').disabled = estado.semanasAtras === 0;
+  const analises = ZONAS.filter(zona => estado.blocosPorZona[zona.id])
+    .map(zona => ({ zona, analise: analisarZona(estado.blocosPorZona[zona.id], dias, hoje) }));
+  document.getElementById('zonas').replaceChildren(...analises.map(({ zona, analise }) => criarZona(zona, analise)));
+  mostrarDestaques(analises);
+}
+
+function mostrarRodape() {
+  const rodape = document.getElementById('rodape');
+  const hora = new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  rodape.className = estado.erro ? 'aviso-erro' : '';
+  rodape.textContent = estado.erro ? `Não consegui ler: ${estado.erro}. Tento outra vez daqui a 5 minutos.`
+    : `Atualizado às ${hora}. Toca num dia para ver o mapa desse dia.`;
+}
+
+async function atualizar() {
+  const resultados = await Promise.allSettled(ZONAS.map(carregarZona));
+  const erros = [];
+  resultados.forEach((resultado, indice) => {
+    if (resultado.status === 'fulfilled') estado.blocosPorZona[ZONAS[indice].id] = resultado.value;
+    else erros.push(resultado.reason.message);
+  });
+  estado.erro = erros.length ? erros.join('; ') : null;
+  mostrarTudo();
+  mostrarRodape();
+}
+
+function mudarSemana(passo) {
+  estado.semanasAtras = Math.max(0, estado.semanasAtras + passo);
+  mostrarTudo();
+}
+
+function alternarEcraInteiro() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen?.().catch(() => { /* o navegador não deixa: fica como está */ });
+}
+
+function iniciar() {
+  document.getElementById('semana-anterior').addEventListener('click', () => mudarSemana(1));
+  document.getElementById('semana-seguinte').addEventListener('click', () => mudarSemana(-1));
+  document.getElementById('ecra-inteiro').addEventListener('click', alternarEcraInteiro);
+  atualizar();
+  setInterval(atualizar, INTERVALO_ATUALIZACAO_MS);
+}
+
+iniciar();
+</script>
+</body>
+</html>

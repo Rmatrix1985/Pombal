@@ -85,6 +85,23 @@
   .rotulos-horas span { text-align: center; }
   .nota-barras { color: var(--texto-suave); font-size: 13px; margin: 12px 0 0; line-height: 1.5; }
 
+  .semana { background: var(--cartao); border: 1px solid var(--contorno); border-radius: var(--raio-grande); padding: 18px 20px; margin-top: 14px; }
+  .semana h2 { font-family: var(--letra-titulos); font-weight: 600; font-size: 16px; letter-spacing: .1em; margin: 0 0 12px; }
+  .dias-semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .dia-semana { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px; border-radius: var(--raio-pequeno); min-width: 0; text-align: center;
+    background: var(--cartao-realce); border: 1px solid var(--contorno); color: var(--texto); font: inherit; }
+  .dia-semana[aria-pressed="true"] { background: var(--cartao-realce); border-color: var(--azul); outline: 2px solid var(--azul); outline-offset: 1px; }
+  .dia-semana:disabled { opacity: .5; cursor: default; }
+  .dia-semana .nome { font-family: var(--letra-titulos); font-weight: 700; font-size: 16px; text-transform: uppercase; }
+  .dia-semana .data { font-size: 12px; color: var(--texto-suave); }
+  .dia-semana .estado-dia { font-family: var(--letra-titulos); font-weight: 700; font-size: 15px; }
+  .dia-semana .estado-dia.calmo { color: var(--calmo); }
+  .dia-semana .estado-dia.agitado { color: var(--agitado); }
+  .dia-semana .estado-dia.normal { color: var(--aviso); }
+  .dia-semana .estado-dia.sem-classe { color: var(--texto-suave); font-weight: 500; font-size: 13px; }
+  .ver-semana { float: right; font-family: var(--letra-texto); font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--azul-claro); text-decoration: none; }
+  .resumo-semana { color: var(--texto-suave); font-size: 14px; margin: 12px 0 0; line-height: 1.5; }
+
   .vazio { color: var(--texto-suave); text-align: center; padding: 40px 10px; font-size: 14px; }
 
   .rodape { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between; margin-top: 18px;
@@ -104,6 +121,9 @@
   @media (max-width: 900px) {
     .indicadores { grid-template-columns: repeat(2, 1fr); }
     .graficos { grid-template-columns: 1fr; }
+    .dias-semana { gap: 4px; }
+    .dia-semana .nome { font-size: 14px; }
+    .dia-semana .estado-dia { font-size: 12px; }
   }
   @media (max-width: 420px) {
     body { padding: 14px 10px 24px; }
@@ -188,6 +208,12 @@
     </article>
   </section>
 
+  <section class="semana" aria-label="Resumo da semana">
+    <h2>RESUMO DA SEMANA <a class="ver-semana" href="pombal-semana.html">ver em ecrã inteiro ⛶</a></h2>
+    <div class="dias-semana" id="dias-semana"></div>
+    <p class="resumo-semana" id="resumo-semana"></p>
+  </section>
+
   <footer class="rodape">
     <span class="fonte"><span data-texto="camara">CÂMARA DO XADREZ</span> • Movimento medido pelo telemóvel do pombal.</span>
     <span id="estado-atualizacao"></span>
@@ -256,6 +282,15 @@ const CORES_CALOR = [
   { posicao: 0.5, rgb: [255, 200, 97] },
   { posicao: 1, rgb: [229, 72, 77] }
 ];
+const DIAS_NO_RESUMO = 7;
+const DIAS_PARA_O_NORMAL_DIARIO = 28;
+const HORAS_PARA_DIA_COMPLETO = 20;   // um dia com menos horas registadas não é comparado (a câmara falhou)
+const RAZAO_DIA_AGITADO = 1.25;       // um dia inteiro varia menos do que uma hora, por isso os limites são mais apertados
+const RAZAO_DIA_CALMO = 0.75;
+const NOMES_DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const ESTADO_DIA = { CALMO: 'Calmo', NORMAL: 'Normal', AGITADO: 'Agitado', EM_CURSO: 'Em curso',
+  INCOMPLETO: 'Incompleto', SEM_DADOS: 'Sem dados', A_APRENDER: 'A aprender' };
+const CLASSE_ESTADO_DIA = { Calmo: 'calmo', Normal: 'normal', Agitado: 'agitado' };
 const MODO = { DIA: 'dia', NOITE: 'noite', HORA: 'hora' };
 const CLASSE_ESTADO = { Calmos: 'calmos', Normal: 'normal', Agitados: 'agitados' };
 
@@ -450,6 +485,78 @@ function classificar(valor, normal) {
   return 'Normal';
 }
 
+// ── Resumo da semana ─────────────────────────────────────────
+function horasRegistadas(blocos, dia) {
+  return new Set(blocosDoDia(blocos, dia).map(bloco => bloco.hora)).size;
+}
+
+function eDiaCompleto(blocos, dia) {
+  return horasRegistadas(blocos, dia) >= HORAS_PARA_DIA_COMPLETO;
+}
+
+// O «normal» de um dia é a mediana dos dias completos das últimas semanas
+function normalDiario(blocos, hoje) {
+  const valores = Array.from({ length: DIAS_PARA_O_NORMAL_DIARIO }, (_, indice) => diaAnterior(hoje, indice + 1))
+    .filter(dia => eDiaCompleto(blocos, dia))
+    .map(dia => mediaPonderada(blocosDoDia(blocos, dia)));
+  return valores.length >= MINIMO_DIAS_PARA_O_NORMAL ? mediana(valores) : null;
+}
+
+function classificarDia(blocos, dia, hoje, normal) {
+  const atividade = mediaPonderada(blocosDoDia(blocos, dia));
+  if (atividade === null) return { dia, atividade, estado: ESTADO_DIA.SEM_DADOS, razao: null };
+  if (dia === hoje) return { dia, atividade, estado: ESTADO_DIA.EM_CURSO, razao: null };
+  if (!eDiaCompleto(blocos, dia)) return { dia, atividade, estado: ESTADO_DIA.INCOMPLETO, razao: null };
+  if (normal === null || normal === 0) return { dia, atividade, estado: ESTADO_DIA.A_APRENDER, razao: null };
+  const razao = atividade / normal;
+  if (razao >= RAZAO_DIA_AGITADO) return { dia, atividade, estado: ESTADO_DIA.AGITADO, razao };
+  if (razao <= RAZAO_DIA_CALMO) return { dia, atividade, estado: ESTADO_DIA.CALMO, razao };
+  return { dia, atividade, estado: ESTADO_DIA.NORMAL, razao };
+}
+
+function resumoDaSemana(blocos, hoje) {
+  const normal = normalDiario(blocos, hoje);
+  return Array.from({ length: DIAS_NO_RESUMO }, (_, indice) => diaAnterior(hoje, DIAS_NO_RESUMO - 1 - indice))
+    .map(dia => classificarDia(blocos, dia, hoje, normal));
+}
+
+function nomeDaSemana(dia) {
+  const [ano, mes, diaDoMes] = dia.split('-').map(Number);
+  return NOMES_DIAS_SEMANA[new Date(ano, mes - 1, diaDoMes).getDay()];
+}
+
+function fraseDoResumo(dias) {
+  const comparados = dias.filter(item => item.razao !== null);
+  if (!comparados.length) return 'Ainda não há dias completos suficientes para comparar (são precisos pelo menos 3).';
+  const maisAgitado = comparados.reduce((a, b) => (b.razao > a.razao ? b : a));
+  const maisCalmo = comparados.reduce((a, b) => (b.razao < a.razao ? b : a));
+  const falhas = dias.filter(item => item.estado === ESTADO_DIA.INCOMPLETO || item.estado === ESTADO_DIA.SEM_DADOS);
+  const avisoFalhas = falhas.length ? ` A câmara falhou em ${falhas.length} dia(s), que não entram na comparação.` : '';
+  return `Dia mais agitado: ${nomeDaSemana(maisAgitado.dia)} ${nomeDoDia(maisAgitado.dia)}. ` +
+    `Dia mais calmo: ${nomeDaSemana(maisCalmo.dia)} ${nomeDoDia(maisCalmo.dia)}.${avisoFalhas} Toca num dia para o ver em detalhe.`;
+}
+
+function criarDiaDoResumo(item) {
+  const botao = document.createElement('button');
+  botao.type = 'button';
+  botao.className = 'dia-semana';
+  botao.setAttribute('aria-pressed', String(estado.dia === item.dia));
+  const [, mes, diaDoMes] = item.dia.split('-');
+  const classe = CLASSE_ESTADO_DIA[item.estado] || 'sem-classe';
+  botao.innerHTML = `<span class="nome">${nomeDaSemana(item.dia)}</span><span class="data">${diaDoMes}/${mes}</span>` +
+    `<span class="estado-dia ${classe}">${item.estado}</span>`;
+  botao.setAttribute('aria-label', `${nomeDaSemana(item.dia)} ${diaDoMes}/${mes}: ${item.estado}`);
+  botao.disabled = item.estado === ESTADO_DIA.SEM_DADOS;
+  botao.addEventListener('click', () => escolherDia(item.dia));
+  return botao;
+}
+
+function mostrarSemana() {
+  const dias = resumoDaSemana(estado.blocos, diaLocal(new Date()));
+  document.getElementById('dias-semana').replaceChildren(...dias.map(criarDiaDoResumo));
+  document.getElementById('resumo-semana').textContent = fraseDoResumo(dias);
+}
+
 function corCalor(posicao) {
   const fim = CORES_CALOR.findIndex(cor => cor.posicao >= posicao);
   if (fim <= 0) return CORES_CALOR[Math.max(fim, 0)].rgb;
@@ -632,6 +739,7 @@ function mostrarTudo() {
   mostrarExtremos();
   mostrarBarras();
   mostrarMapa();
+  mostrarSemana();
   const total = estado.blocos.length;
   document.getElementById('subtitulo').textContent = total
     ? `${total} horas registadas · mapa de calor: verde = pouco movimento, vermelho = muito`
@@ -645,6 +753,15 @@ function escolherHora(hora) {
   estado.hora = mesmaHora ? null : hora;
   mostrarBarras();
   mostrarMapa();
+}
+
+function escolherDia(dia) {
+  estado.dia = dia;
+  document.getElementById('seletor-dia').value = dia;
+  escolherModo(MODO.DIA);
+  mostrarExtremos();
+  mostrarSemana();
+  document.querySelector('.graficos').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function escolherModo(modo) {
@@ -698,9 +815,15 @@ function ligarFolha(evento) {
   mostrarPainel();
 }
 
+// pombal-semana.html abre esta página já no dia escolhido: ?dia=aaaa-mm-dd
+function diaDoEndereco() {
+  const dia = new URLSearchParams(location.search).get('dia');
+  return /^\d{4}-\d{2}-\d{2}$/.test(dia || '') ? dia : null;
+}
+
 function iniciar() {
   aplicarTextosDaZona();
-  estado.dia = diaLocal(new Date());
+  estado.dia = diaDoEndereco() || diaLocal(new Date());
   document.getElementById('formulario-ligacao').addEventListener('submit', ligarFolha);
   document.getElementById('botao-fonte').addEventListener('click', mostrarLigacao);
   document.getElementById('modo-dia').addEventListener('click', () => escolherModo(MODO.DIA));
@@ -709,6 +832,7 @@ function iniciar() {
     estado.dia = evento.target.value;
     escolherModo(MODO.DIA);
     mostrarExtremos();
+    mostrarSemana();
   });
   window.addEventListener('resize', mostrarMapa);
   if (lerUrlGuardado()) mostrarPainel(); else mostrarLigacao();
